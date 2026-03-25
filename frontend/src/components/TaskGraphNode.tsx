@@ -38,7 +38,9 @@ export const TaskGraphNode = memo(function TaskGraphNode({
           height: 20,
           borderRadius: "50%",
           background: "#ffffff",
-          border: `3px solid ${data.handleColor || "#9ca3af"}`
+          border: `3px solid ${data.handleColor || "#9ca3af"}`,
+          // 将连接点“中心”尽量压在节点外边框上（避免视觉上落在边框内部）
+          top: -8
         }}
       />
       <div style={{ width: "100%", height: "100%", position: "relative" }}>
@@ -82,7 +84,8 @@ export const TaskGraphNode = memo(function TaskGraphNode({
           height: 20,
           borderRadius: "50%",
           background: "#ffffff",
-          border: `3px solid ${data.handleColor || "#9ca3af"}`
+          border: `3px solid ${data.handleColor || "#9ca3af"}`,
+          bottom: -8
         }}
       />
     </>
