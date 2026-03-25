@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Card, DatePicker, Form, Input, Layout, Menu, Modal, Select, Space, Table, Tag, message } from "antd";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
-import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import ReactFlow, { Background, Controls, Edge } from "reactflow";
 import "reactflow/dist/style.css";
@@ -109,7 +108,7 @@ export default function DashboardPage() {
           userSelect: "none" as const
         },
         data: {
-          taskTitle: task.title,
+          taskTitle: `#${task.ownerTaskIndex ?? "?"} ${task.title}`,
           taskSummary: task.summary,
           onLongPressReady: handleLongPressReady
         }
@@ -221,6 +220,7 @@ export default function DashboardPage() {
   ];
 
   const commonTaskColumns = [
+    { title: "序号", width: 72, render: (_: unknown, r: TaskItem) => r.ownerTaskIndex ?? "—" },
     { title: "任务名", dataIndex: "title" },
     { title: "简介", dataIndex: "summary" },
     { title: "开始", render: (_: unknown, r: TaskItem) => dayjs(r.startAt).format("YYYY-MM-DD HH:mm") },
@@ -237,15 +237,36 @@ export default function DashboardPage() {
       return (
         <Card title="日历视图（月/周/日）">
           <FullCalendar
-            plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+            plugins={[dayGridPlugin, interactionPlugin]}
             initialView="dayGridMonth"
-            headerToolbar={{ left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek,timeGridDay" }}
+            headerToolbar={{ left: "prev,next today", center: "title", right: "dayGridMonth,dayGridWeek,dayGridDay" }}
+            views={{
+              dayGridWeek: { displayEventTime: false },
+              dayGridDay: { displayEventTime: false }
+            }}
             events={allTasks.map((t) => ({
               title: `${t.title} - ${t.ownerName}`,
               start: t.startAt,
               end: t.endAt,
-              color: getOwnerColor(t.ownerId, t.ownerColor)
+              color: getOwnerColor(t.ownerId, t.ownerColor),
+              extendedProps: {
+                ownerTaskIndex: t.ownerTaskIndex,
+                taskTitle: t.title,
+                ownerName: t.ownerName
+              }
             }))}
+            eventContent={(arg) => {
+              if (arg.view.type === "dayGridWeek" || arg.view.type === "dayGridDay") {
+                const idx = arg.event.extendedProps.ownerTaskIndex as number | null | undefined;
+                const taskTitle = (arg.event.extendedProps.taskTitle as string) || arg.event.title;
+                return (
+                  <div style={{ padding: "2px 4px", lineHeight: 1.25, overflow: "hidden" }}>
+                    <strong>#{idx ?? "?"}</strong> {taskTitle}
+                  </div>
+                );
+              }
+              return null;
+            }}
             height={680}
           />
         </Card>
@@ -306,6 +327,7 @@ export default function DashboardPage() {
           style={{ marginTop: 16 }}
           columns={[
             { title: "ID", dataIndex: "id" },
+            { title: "负责人序号", width: 100, render: (_: unknown, r: TaskItem) => r.ownerTaskIndex ?? "—" },
             { title: "任务名", dataIndex: "title" },
             { title: "负责人", dataIndex: "ownerName" },
             { title: "四象限", render: (_: unknown, r: TaskItem) => <ColorTag {...quadrantStyleMap[r.quadrant]} /> },

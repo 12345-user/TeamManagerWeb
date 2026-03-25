@@ -54,6 +54,38 @@ async function main() {
       }
     });
   }
+
+  /** 已有任务按负责人、任务 id 顺序补齐 ownerTaskIndex，并重置各负责人的 nextOwnerTaskIndex（删除过的序号不回收，由 next 继续递增） */
+  const tasks = await prisma.task.findMany({ orderBy: { id: "asc" } });
+  const byOwner = new Map<number, typeof tasks>();
+  for (const t of tasks) {
+    if (!byOwner.has(t.ownerId)) byOwner.set(t.ownerId, []);
+    byOwner.get(t.ownerId)!.push(t);
+  }
+  for (const [ownerId, list] of byOwner) {
+    let i = 1;
+    for (const t of list) {
+      await prisma.task.update({
+        where: { id: t.id },
+        data: { ownerTaskIndex: i }
+      });
+      i++;
+    }
+    await prisma.user.update({
+      where: { id: ownerId },
+      data: { nextOwnerTaskIndex: list.length + 1 }
+    });
+  }
+  const ownersWithTasks = new Set(byOwner.keys());
+  const allUsers = await prisma.user.findMany({ select: { id: true } });
+  for (const u of allUsers) {
+    if (!ownersWithTasks.has(u.id)) {
+      await prisma.user.update({
+        where: { id: u.id },
+        data: { nextOwnerTaskIndex: 1 }
+      });
+    }
+  }
 }
 
 main()
