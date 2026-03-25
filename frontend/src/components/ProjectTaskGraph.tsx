@@ -16,6 +16,12 @@ import type { TaskItem, TaskLink } from "../types/models";
 const NODE_W = 120;
 const NODE_H = 120;
 
+const statusBorderColor: Record<string, string> = {
+  DONE: "#0f7f2e",
+  NOT_STARTED: "#7edc8a",
+  IN_PROGRESS: "#2ca24f"
+};
+
 function defaultPosition(index: number) {
   return { x: 150 + (index % 4) * 220, y: 80 + Math.floor(index / 4) * 140 };
 }
@@ -131,18 +137,20 @@ function ProjectTaskGraphInner({
         const pos =
           followingId === id && livePos != null ? livePos : taskLayoutPosition(task, index);
         const active = followingId === id;
+        const borderRadius = task.taskType === "PROJECT" ? 0 : "50%";
+        const statusColor = statusBorderColor[task.status] || "#2ca24f";
         return {
           id,
           type: "task" as const,
           position: pos,
           draggable: false,
           style: {
-            borderRadius: "50%",
+            borderRadius,
             width: NODE_W,
             height: NODE_H,
             background: fill,
             color: "#ffffff",
-            border: active ? "4px solid #ffffff" : `4px solid ${fill}`,
+            border: `4px solid ${statusColor}`,
             outline: active ? "3px solid #1677ff" : undefined,
             userSelect: "none" as const,
             boxShadow: active ? "0 0 12px rgba(22, 119, 255, 0.45)" : undefined

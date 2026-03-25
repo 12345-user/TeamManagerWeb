@@ -124,7 +124,8 @@ export default function DashboardPage() {
         startAt: values.range[0].toISOString(),
         endAt: values.range[1].toISOString(),
         quadrant: values.quadrant,
-        status: values.status
+        status: values.status,
+        taskType: values.taskType
       });
       message.success("任务已创建");
       form.resetFields();
@@ -164,7 +165,8 @@ export default function DashboardPage() {
       assistantIds: (task.assistants || []).map((a) => a.id),
       range: [dayjs(task.startAt), dayjs(task.endAt)],
       quadrant: task.quadrant,
-      status: task.status
+      status: task.status,
+      taskType: task.taskType
     });
   };
 
@@ -186,7 +188,8 @@ export default function DashboardPage() {
         startAt: values.range[0].toISOString(),
         endAt: values.range[1].toISOString(),
         quadrant: values.quadrant,
-        status: values.status
+        status: values.status,
+        taskType: values.taskType
       });
       message.success("任务已更新");
       setEditVisible(false);
@@ -351,6 +354,14 @@ export default function DashboardPage() {
             <Form.Item name="quadrant" label="重要紧急度" rules={[{ required: true }]}>
               <Select options={Object.entries(quadrantStyleMap).map(([value, s]) => ({ value, label: s.label }))} />
             </Form.Item>
+            <Form.Item name="taskType" label="类型" initialValue="PROJECT" rules={[{ required: true }]}>
+              <Select
+                options={[
+                  { value: "PROJECT", label: "项目" },
+                  { value: "MILESTONE", label: "阶段性成果" }
+                ]}
+              />
+            </Form.Item>
             <Form.Item name="status" label="完成状态" rules={[{ required: true }]}>
               <Select options={Object.entries(statusStyleMap).map(([value, s]) => ({ value, label: s.label }))} />
             </Form.Item>
@@ -430,6 +441,14 @@ export default function DashboardPage() {
           <Form.Item name="range" label="时间段" rules={[{ required: true }]}><DatePicker.RangePicker showTime style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="quadrant" label="重要紧急度" rules={[{ required: true }]}>
             <Select options={Object.entries(quadrantStyleMap).map(([value, s]) => ({ value, label: s.label }))} />
+          </Form.Item>
+          <Form.Item name="taskType" label="类型" rules={[{ required: true }]}>
+            <Select
+              options={[
+                { value: "PROJECT", label: "项目" },
+                { value: "MILESTONE", label: "阶段性成果" }
+              ]}
+            />
           </Form.Item>
           <Form.Item name="status" label="完成状态" rules={[{ required: true }]}>
             <Select options={Object.entries(statusStyleMap).map(([value, s]) => ({ value, label: s.label }))} />

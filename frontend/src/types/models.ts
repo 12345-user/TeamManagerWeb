@@ -7,6 +7,8 @@ export type TaskQuadrant =
   | "URGENT_IMPORTANT"
   | "NOT_URGENT_NOT_IMPORTANT";
 
+export type TaskType = "PROJECT" | "MILESTONE";
+
 export interface UserInfo {
   id: number;
   name: string;
@@ -36,6 +38,8 @@ export interface TaskItem {
   /** 链接图持久化坐标；缺省或均为空时用前端默认网格 */
   graphPosX?: number | null;
   graphPosY?: number | null;
+  /** 项目类型：项目=方形，阶段性成果=圆形 */
+  taskType: TaskType;
   assistants: Assistant[];
   startAt: string;
   endAt: string;

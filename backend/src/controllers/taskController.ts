@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { TaskQuadrant, TaskStatus } from "@prisma/client";
+import { TaskQuadrant, TaskStatus, TaskType } from "@prisma/client";
 import { prisma } from "../config/prisma";
 
 function isValidAssistants(value: unknown): value is Array<{ id: number; name: string }> {
@@ -56,7 +56,8 @@ export async function createTask(req: Request, res: Response) {
     startAt,
     endAt,
     status,
-    quadrant
+    quadrant,
+    taskType
   } = req.body as {
     title: string;
     summary: string;
@@ -66,9 +67,10 @@ export async function createTask(req: Request, res: Response) {
     endAt: string;
     status: TaskStatus;
     quadrant: TaskQuadrant;
+    taskType: TaskType;
   };
 
-  if (!title || !summary || !ownerId || !startAt || !endAt || !quadrant) {
+  if (!title || !summary || !ownerId || !startAt || !endAt || !quadrant || !taskType) {
     return res.status(400).json({ message: "Missing required fields" });
   }
   if (new Date(startAt).getTime() >= new Date(endAt).getTime()) {
@@ -94,7 +96,8 @@ export async function createTask(req: Request, res: Response) {
       startAt: new Date(startAt),
       endAt: new Date(endAt),
       status: status || TaskStatus.NOT_STARTED,
-      quadrant
+      quadrant,
+      taskType
     }
   });
 
@@ -111,7 +114,8 @@ export async function updateTask(req: Request, res: Response) {
     startAt,
     endAt,
     status,
-    quadrant
+    quadrant,
+    taskType
   } = req.body as {
     title: string;
     summary: string;
@@ -121,9 +125,10 @@ export async function updateTask(req: Request, res: Response) {
     endAt: string;
     status: TaskStatus;
     quadrant: TaskQuadrant;
+    taskType: TaskType;
   };
 
-  if (!id || !title || !summary || !ownerId || !startAt || !endAt || !quadrant) {
+  if (!id || !title || !summary || !ownerId || !startAt || !endAt || !quadrant || !taskType) {
     return res.status(400).json({ message: "Missing required fields" });
   }
   if (new Date(startAt).getTime() >= new Date(endAt).getTime()) {
@@ -152,7 +157,8 @@ export async function updateTask(req: Request, res: Response) {
       startAt: new Date(startAt),
       endAt: new Date(endAt),
       status: status || TaskStatus.NOT_STARTED,
-      quadrant
+      quadrant,
+      taskType
     }
   });
 

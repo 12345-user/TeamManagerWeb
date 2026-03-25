@@ -25,6 +25,13 @@ enum TaskQuadrant {
   NOT_URGENT_NOT_IMPORTANT
 }
 
+enum TaskType {
+  /** 项目 */
+  PROJECT
+  /** 阶段性成果 */
+  MILESTONE
+}
+
 model User {
   id        Int      @id
   name      String
@@ -52,6 +59,8 @@ model Task {
   endAt       DateTime
   status      TaskStatus   @default(NOT_STARTED)
   quadrant    TaskQuadrant
+  /** 节点形状与语义分类：项目=方形，阶段性成果=圆形 */
+  taskType    TaskType     @default(PROJECT)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   owner       User         @relation("OwnerTasks", fields: [ownerId], references: [id])
