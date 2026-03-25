@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
-import { Button, Card, DatePicker, Form, Input, Layout, Menu, Modal, Select, Space, Table, Tag, Tooltip, message } from "antd";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Button, Card, DatePicker, Form, Input, Layout, Menu, Modal, Select, Space, Table, Tag, message } from "antd";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
-import ReactFlow, { Background, Controls, Edge, Node } from "reactflow";
+import ReactFlow, { Background, Controls, Edge } from "reactflow";
 import "reactflow/dist/style.css";
 import dayjs from "dayjs";
 import { api } from "../api/client";
 import { TaskItem, TaskLink, TeamUser } from "../types/models";
 import { useAuth } from "../store/auth";
+import { taskGraphNodeTypes } from "../components/TaskGraphNode";
 
 type ViewKey = "overview" | "calendar" | "graph" | "admin";
 const { Sider, Content } = Layout;
@@ -47,6 +48,8 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
   const [editVisible, setEditVisible] = useState(false);
+  /** 管理员左键长按节点约 0.5s 后，该 id 可拖动；拖动结束或点击空白处清除 */
+  const [dragEnabledNodeId, setDragEnabledNodeId] = useState<string | null>(null);
 
   const fetchData = async () => {
     setLoading(true);
@@ -72,21 +75,47 @@ export default function DashboardPage() {
     fetchData();
   }, []);
 
-  const nodeMap = useMemo(() => {
-    const nodes: Node[] = allTasks.map((task, index) => ({
-      id: String(task.id),
-      position: { x: 150 + (index % 4) * 220, y: 80 + Math.floor(index / 4) * 140 },
-      style: {
-        borderRadius: "50%",
-        width: 120,
-        height: 120,
-        background: "#fff",
-        border: `4px solid ${task.ownerColor || "#4C8BF5"}`
-      },
-      data: { label: `${task.title}` }
-    }));
-    return nodes;
-  }, [allTasks]);
+  const getOwnerColor = (ownerId: number, fallback?: string) => {
+    return users.find((u) => u.id === ownerId)?.color || fallback || "#4C8BF5";
+  };
+
+  const handleLongPressReady = useCallback(
+    (nodeId: string) => {
+      if (user?.role !== "ADMIN") return;
+      setDragEnabledNodeId(nodeId);
+    },
+    [user?.role]
+  );
+
+  const handleNodeDragStop = useCallback(() => {
+    setDragEnabledNodeId(null);
+  }, []);
+
+  const graphNodes = useMemo(() => {
+    return allTasks.map((task, index) => {
+      const fill = getOwnerColor(task.ownerId, task.ownerColor);
+      return {
+        id: String(task.id),
+        type: "task" as const,
+        position: { x: 150 + (index % 4) * 220, y: 80 + Math.floor(index / 4) * 140 },
+        draggable: user?.role === "ADMIN" && dragEnabledNodeId === String(task.id),
+        style: {
+          borderRadius: "50%",
+          width: 120,
+          height: 120,
+          background: fill,
+          color: "#ffffff",
+          border: `4px solid ${fill}`,
+          userSelect: "none" as const
+        },
+        data: {
+          taskTitle: task.title,
+          taskSummary: task.summary,
+          onLongPressReady: handleLongPressReady
+        }
+      };
+    });
+  }, [allTasks, users, dragEnabledNodeId, user?.role, handleLongPressReady]);
 
   const edgeMap: Edge[] = links.map((l) => ({
     id: `${l.sourceId}-${l.targetId}`,
@@ -215,7 +244,7 @@ export default function DashboardPage() {
               title: `${t.title} - ${t.ownerName}`,
               start: t.startAt,
               end: t.endAt,
-              color: t.ownerColor || "#888"
+              color: getOwnerColor(t.ownerId, t.ownerColor)
             }))}
             height={680}
           />
@@ -227,23 +256,14 @@ export default function DashboardPage() {
         <Card title="项目链接图（可拖动/可连线）">
           <div style={{ width: "100%", height: 600 }}>
             <ReactFlow
-              nodes={nodeMap.map((node) => {
-                const task = allTasks.find((t) => String(t.id) === node.id);
-                return {
-                  ...node,
-                  data: {
-                    label: (
-                      <Tooltip title={task?.summary || "暂无简介"}>
-                        <div style={{ textAlign: "center", whiteSpace: "pre-wrap", padding: 8 }}>{task?.title}</div>
-                      </Tooltip>
-                    )
-                  }
-                };
-              })}
+              nodes={graphNodes}
+              nodeTypes={taskGraphNodeTypes}
               edges={edgeMap}
               onConnect={user?.role === "ADMIN" ? handleConnect : undefined}
               nodesConnectable={user?.role === "ADMIN"}
               nodesDraggable={user?.role === "ADMIN"}
+              onNodeDragStop={handleNodeDragStop}
+              onPaneClick={() => setDragEnabledNodeId(null)}
               fitView
             >
               <Controls />
@@ -251,7 +271,9 @@ export default function DashboardPage() {
             </ReactFlow>
           </div>
           <div style={{ marginTop: 8, color: "#666" }}>
-            {user?.role === "ADMIN" ? "管理员可拖动节点并创建有向依赖，系统会自动阻止环路（DAG）。" : "员工账号仅可查看链接图，不可创建依赖或修改布局。"}
+            {user?.role === "ADMIN"
+              ? "管理员：在节点上左键长按约 0.5 秒后可拖动该节点；松手拖动结束或点击空白处取消拖动状态。可连接节点创建有向依赖，系统会阻止环路（DAG）。"
+              : "员工账号仅可查看链接图，不可创建依赖或修改布局。"}
           </div>
         </Card>
       );

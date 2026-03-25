@@ -5,8 +5,8 @@ const prisma = new PrismaClient();
 
 async function main() {
   const adminUsers = [
-    { id: 10001, name: "admin-1", password: "Admin@10001", color: "#111111" },
-    { id: 10002, name: "admin-2", password: "Admin@10002", color: "#222222" }
+    { id: 10001, name: "admin-1", password: "Admin@10001", color: "#DC2626" },
+    { id: 10002, name: "admin-2", password: "Admin@10002", color: "#F97316" }
   ];
 
   for (const user of adminUsers) {
@@ -30,9 +30,9 @@ async function main() {
   }
 
   const employeeUsers = [
-    { id: 20001, name: "alice", password: "Emp@20001", color: "#4C8BF5" },
-    { id: 20002, name: "bob", password: "Emp@20002", color: "#E67E22" },
-    { id: 20003, name: "carol", password: "Emp@20003", color: "#9B59B6" }
+    { id: 20001, name: "alice", password: "Emp@20001", color: "#2563EB" },
+    { id: 20002, name: "bob", password: "Emp@20002", color: "#16A34A" },
+    { id: 20003, name: "carol", password: "Emp@20003", color: "#9333EA" }
   ];
 
   for (const user of employeeUsers) {
