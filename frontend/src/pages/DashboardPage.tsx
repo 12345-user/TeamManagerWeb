@@ -203,6 +203,7 @@ export default function DashboardPage() {
             initialView="dayGridMonth"
             headerToolbar={{ left: "prev,next today", center: "title", right: "dayGridMonth,dayGridWeek,dayGridDay" }}
             views={{
+              dayGridMonth: { displayEventTime: false },
               dayGridWeek: { displayEventTime: false },
               dayGridDay: { displayEventTime: false }
             }}
@@ -213,17 +214,55 @@ export default function DashboardPage() {
               color: getOwnerColor(t.ownerId, t.ownerColor),
               extendedProps: {
                 taskTitle: t.title,
+                taskSummary: t.summary,
                 ownerName: t.ownerName,
                 ownerId: t.ownerId
               }
             }))}
             eventContent={(arg) => {
-              if (arg.view.type === "dayGridWeek" || arg.view.type === "dayGridDay") {
-                const taskTitle = (arg.event.extendedProps.taskTitle as string) || arg.event.title;
-                const ownerId = arg.event.extendedProps.ownerId as number;
+              const taskTitle = (arg.event.extendedProps.taskTitle as string) || arg.event.title || "";
+              const taskSummary = String((arg.event.extendedProps.taskSummary as string) || "");
+              const ownerName = String((arg.event.extendedProps.ownerName as string) || "");
+              const ownerId = arg.event.extendedProps.ownerId as number | undefined;
+              const tip = [taskTitle, ownerName && `负责人：${ownerName}（${ownerId}）`, taskSummary && `简介：${taskSummary}`]
+                .filter(Boolean)
+                .join("\n");
+
+              if (arg.view.type === "dayGridMonth") {
                 return (
-                  <div style={{ padding: "2px 4px", lineHeight: 1.25, overflow: "hidden" }}>
+                  <div
+                    title={tip}
+                    style={{
+                      padding: "2px 4px",
+                      lineHeight: 1.25,
+                      fontSize: 12,
+                      whiteSpace: "normal",
+                      wordBreak: "break-word"
+                    }}
+                  >
+                    <div style={{ fontWeight: 600 }}>{taskTitle}</div>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        opacity: 0.92,
+                        display: "-webkit-box",
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: "vertical",
+                        overflow: "hidden"
+                      }}
+                    >
+                      {taskSummary ? taskSummary : `${ownerName}（${ownerId ?? ""}）`}
+                    </div>
+                  </div>
+                );
+              }
+              if (arg.view.type === "dayGridWeek" || arg.view.type === "dayGridDay") {
+                return (
+                  <div title={tip} style={{ padding: "2px 4px", lineHeight: 1.25, overflow: "hidden" }}>
                     <strong>负责人 {ownerId}</strong> {taskTitle}
+                    {taskSummary ? (
+                      <div style={{ fontSize: 11, opacity: 0.9, marginTop: 2 }}>{taskSummary}</div>
+                    ) : null}
                   </div>
                 );
               }
