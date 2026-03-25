@@ -2,7 +2,10 @@ import { memo } from "react";
 import { Handle, NodeProps, Position } from "reactflow";
 import { Tooltip } from "antd";
 
+const CLICK_INSET_PX = 18;
+
 export const TaskGraphNode = memo(function TaskGraphNode({
+  id,
   data
 }: NodeProps<{
   taskTitle: string;
@@ -10,6 +13,7 @@ export const TaskGraphNode = memo(function TaskGraphNode({
   taskTimeRange?: string;
   taskQuadrant?: string;
   isFollowing?: boolean;
+  onCenterClick?: (nodeId: string) => void | Promise<void>;
 }>) {
   const summary = (data.taskSummary || "").trim() || "暂无简介";
   const timeRange = (data.taskTimeRange || "").trim() || "未设置";
@@ -24,34 +28,40 @@ export const TaskGraphNode = memo(function TaskGraphNode({
 
   return (
     <>
-      <Handle type="target" position={Position.Top} />
-      <Tooltip title={tooltipContent} placement="top" mouseEnterDelay={0.2}>
-        <div
-          style={{
-            width: "100%",
-            height: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: data.isFollowing ? "move" : "pointer",
-            touchAction: "none"
-          }}
-        >
+      <Handle type="target" position={Position.Top} onPointerDown={(e) => e.stopPropagation()} />
+      <div style={{ width: "100%", height: "100%", position: "relative" }}>
+        <Tooltip title={tooltipContent} placement="top" mouseEnterDelay={0.2}>
           <div
             style={{
-              textAlign: "center",
-              whiteSpace: "pre-wrap",
-              padding: 8,
-              fontWeight: 600,
-              userSelect: "none",
-              pointerEvents: "none"
+              position: "absolute",
+              inset: CLICK_INSET_PX,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: data.isFollowing ? "move" : "pointer",
+              touchAction: "none"
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              void data.onCenterClick?.(id);
             }}
           >
-            {data.taskTitle}
+            <div
+              style={{
+                textAlign: "center",
+                whiteSpace: "pre-wrap",
+                padding: 8,
+                fontWeight: 600,
+                userSelect: "none",
+                pointerEvents: "none"
+              }}
+            >
+              {data.taskTitle}
+            </div>
           </div>
-        </div>
-      </Tooltip>
-      <Handle type="source" position={Position.Bottom} />
+        </Tooltip>
+      </div>
+      <Handle type="source" position={Position.Bottom} onPointerDown={(e) => e.stopPropagation()} />
     </>
   );
 });
