@@ -1,15 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button, Card, DatePicker, Form, Input, Layout, Menu, Modal, Select, Space, Table, Tag, message } from "antd";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
-import ReactFlow, { Background, Controls, Edge } from "reactflow";
-import "reactflow/dist/style.css";
 import dayjs from "dayjs";
 import { api } from "../api/client";
 import { TaskItem, TaskLink, TeamUser } from "../types/models";
 import { useAuth } from "../store/auth";
-import { taskGraphNodeTypes } from "../components/TaskGraphNode";
+import { ProjectTaskGraph } from "../components/ProjectTaskGraph";
 
 type ViewKey = "overview" | "calendar" | "graph" | "admin";
 const { Sider, Content } = Layout;
@@ -47,10 +45,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
   const [editVisible, setEditVisible] = useState(false);
-  /** 管理员左键长按节点约 0.5s 后，该 id 可拖动；拖动结束或点击空白处清除 */
-  const [dragEnabledNodeId, setDragEnabledNodeId] = useState<string | null>(null);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const [allRes, myRes, linkRes, userRes] = await Promise.all([
@@ -68,71 +63,31 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    void fetchData();
+  }, [fetchData]);
 
-  const getOwnerColor = (ownerId: number, fallback?: string) => {
-    return users.find((u) => u.id === ownerId)?.color || fallback || "#4C8BF5";
-  };
-
-  const handleLongPressReady = useCallback(
-    (nodeId: string) => {
-      if (user?.role !== "ADMIN") return;
-      setDragEnabledNodeId(nodeId);
+  const getOwnerColor = useCallback(
+    (ownerId: number, fallback?: string) => {
+      return users.find((u) => u.id === ownerId)?.color || fallback || "#4C8BF5";
     },
-    [user?.role]
+    [users]
   );
 
-  const handleNodeDragStop = useCallback(() => {
-    setDragEnabledNodeId(null);
-  }, []);
-
-  const graphNodes = useMemo(() => {
-    return allTasks.map((task, index) => {
-      const fill = getOwnerColor(task.ownerId, task.ownerColor);
-      return {
-        id: String(task.id),
-        type: "task" as const,
-        position: { x: 150 + (index % 4) * 220, y: 80 + Math.floor(index / 4) * 140 },
-        draggable: user?.role === "ADMIN" && dragEnabledNodeId === String(task.id),
-        style: {
-          borderRadius: "50%",
-          width: 120,
-          height: 120,
-          background: fill,
-          color: "#ffffff",
-          border: `4px solid ${fill}`,
-          userSelect: "none" as const
-        },
-        data: {
-          taskTitle: task.title,
-          taskSummary: task.summary,
-          onLongPressReady: handleLongPressReady
-        }
-      };
-    });
-  }, [allTasks, users, dragEnabledNodeId, user?.role, handleLongPressReady]);
-
-  const edgeMap: Edge[] = links.map((l) => ({
-    id: `${l.sourceId}-${l.targetId}`,
-    source: String(l.sourceId),
-    target: String(l.targetId),
-    animated: true
-  }));
-
-  const handleConnect = async (params: { source?: string | null; target?: string | null }) => {
-    if (!params.source || !params.target || !user || user.role !== "ADMIN") return;
-    try {
-      await api.post("/tasks/links", { sourceId: Number(params.source), targetId: Number(params.target) });
-      message.success("任务依赖已创建");
-      await fetchData();
-    } catch (e: any) {
-      message.error(e?.response?.data?.message || "连线失败");
-    }
-  };
+  const handleGraphConnect = useCallback(
+    async (sourceId: number, targetId: number) => {
+      try {
+        await api.post("/tasks/links", { sourceId, targetId });
+        message.success("任务依赖已创建");
+        await fetchData();
+      } catch (e: any) {
+        message.error(e?.response?.data?.message || "连线失败");
+      }
+    },
+    [fetchData]
+  );
 
   const createTask = async (values: any) => {
     try {
@@ -274,26 +229,16 @@ export default function DashboardPage() {
     if (activeView === "graph") {
       return (
         <Card title="项目链接图（可拖动/可连线）">
-          <div style={{ width: "100%", height: 600 }}>
-            <            ReactFlow
-              nodes={graphNodes}
-              nodeTypes={taskGraphNodeTypes}
-              edges={edgeMap}
-              onConnect={user?.role === "ADMIN" ? handleConnect : undefined}
-              nodesConnectable={user?.role === "ADMIN"}
-              // 仅节点自身 `draggable === true` 时可拖，避免未长按即可拖动
-              nodesDraggable={false}
-              onNodeDragStop={handleNodeDragStop}
-              onPaneClick={() => setDragEnabledNodeId(null)}
-              fitView
-            >
-              <Controls />
-              <Background />
-            </ReactFlow>
-          </div>
+          <ProjectTaskGraph
+            tasks={allTasks}
+            links={links}
+            isAdmin={user?.role === "ADMIN"}
+            getOwnerColor={getOwnerColor}
+            onConnectLink={user?.role === "ADMIN" ? handleGraphConnect : undefined}
+          />
           <div style={{ marginTop: 8, color: "#666" }}>
             {user?.role === "ADMIN"
-              ? "管理员：在节点上左键长按约 0.5 秒后可拖动该节点；松手拖动结束或点击空白处取消拖动状态。可连接节点创建有向依赖，系统会阻止环路（DAG）。"
+              ? "管理员：左键单击节点进入跟随模式，节点随鼠标移动，出入边会实时贴合；再次单击同一节点或单击空白处确认位置。从节点上下圆点拖线可建依赖（防环）。跟随模式下左键拖动画布平移已关闭，可用控制条或滚轮缩放视图。"
               : "员工账号仅可查看链接图，不可创建依赖或修改布局。"}
           </div>
         </Card>
