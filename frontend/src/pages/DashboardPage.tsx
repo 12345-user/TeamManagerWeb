@@ -97,6 +97,17 @@ export default function DashboardPage() {
     [fetchData]
   );
 
+  /** 个人任务总览：仅更新本人负责的任务状态（员工与管理员均可） */
+  const updateMyTaskStatus = useCallback(async (taskId: number, status: TaskItem["status"]) => {
+    try {
+      await api.patch(`/tasks/${taskId}/status`, { status });
+      message.success("状态已更新");
+      await fetchData();
+    } catch (e: any) {
+      message.error(e?.response?.data?.message || "更新状态失败");
+    }
+  }, [fetchData]);
+
   const createTask = async (values: any) => {
     try {
       const assistants =
@@ -193,7 +204,31 @@ export default function DashboardPage() {
 
   const renderCurrentView = () => {
     if (activeView === "overview") {
-      return <Card title="个人任务总览（按时间排序）"><Table rowKey="id" dataSource={myTasks} pagination={false} columns={commonTaskColumns} /></Card>;
+      return (
+        <Card title="个人任务总览（按时间排序）">
+          <Table
+            rowKey="id"
+            dataSource={myTasks}
+            pagination={false}
+            columns={[
+              ...commonTaskColumns.slice(0, 5),
+              {
+                title: "状态",
+                width: 140,
+                render: (_: unknown, r: TaskItem) => (
+                  <Select
+                    size="small"
+                    value={r.status}
+                    style={{ minWidth: 120 }}
+                    options={Object.entries(statusStyleMap).map(([value, s]) => ({ value, label: s.label }))}
+                    onChange={(v) => void updateMyTaskStatus(r.id, v as TaskItem["status"])}
+                  />
+                )
+              }
+            ]}
+          />
+        </Card>
+      );
     }
     if (activeView === "calendar") {
       return (

@@ -193,6 +193,34 @@ export async function createTaskLink(req: Request, res: Response) {
   return res.status(201).json(link);
 }
 
+const TASK_STATUSES: TaskStatus[] = [TaskStatus.NOT_STARTED, TaskStatus.IN_PROGRESS, TaskStatus.DONE];
+
+/** 当前登录用户仅可更新「自己作为负责人」的任务状态（员工与管理员通用） */
+export async function updateMyTaskStatus(req: Request, res: Response) {
+  const id = Number(req.params.id);
+  const { status } = req.body as { status?: unknown };
+  const userId = (req as Request & { user: { userId: number } }).user.userId;
+
+  if (!id || id !== Math.floor(id)) {
+    return res.status(400).json({ message: "Invalid task id" });
+  }
+  if (typeof status !== "string" || !TASK_STATUSES.includes(status as TaskStatus)) {
+    return res.status(400).json({ message: "Invalid status" });
+  }
+
+  const task = await prisma.task.findUnique({ where: { id } });
+  if (!task) return res.status(404).json({ message: "Task not found" });
+  if (task.ownerId !== userId) {
+    return res.status(403).json({ message: "You can only update status on tasks you own" });
+  }
+
+  const updated = await prisma.task.update({
+    where: { id },
+    data: { status: status as TaskStatus }
+  });
+  return res.json(updated);
+}
+
 export async function updateTaskGraphPosition(req: Request, res: Response) {
   const id = Number(req.params.id);
   const { graphPosX, graphPosY } = req.body as { graphPosX?: unknown; graphPosY?: unknown };
