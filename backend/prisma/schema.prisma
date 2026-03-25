@@ -1,0 +1,67 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  EMPLOYEE
+}
+
+enum TaskStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  DONE
+}
+
+enum TaskQuadrant {
+  IMPORTANT_NOT_URGENT
+  URGENT_NOT_IMPORTANT
+  URGENT_IMPORTANT
+  NOT_URGENT_NOT_IMPORTANT
+}
+
+model User {
+  id         Int      @id
+  name       String
+  password   String
+  role       Role     @default(EMPLOYEE)
+  color      String   @default("#4C8BF5")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  ownTasks   Task[]   @relation("OwnerTasks")
+}
+
+model Task {
+  id            Int          @id @default(autoincrement())
+  title         String
+  summary       String
+  ownerId       Int
+  ownerName     String
+  ownerColor    String
+  assistants    Json
+  startAt       DateTime
+  endAt         DateTime
+  status        TaskStatus   @default(NOT_STARTED)
+  quadrant      TaskQuadrant
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  owner         User         @relation("OwnerTasks", fields: [ownerId], references: [id])
+  sourceLinks   TaskLink[]   @relation("LinkSource")
+  targetLinks   TaskLink[]   @relation("LinkTarget")
+}
+
+model TaskLink {
+  id        Int      @id @default(autoincrement())
+  sourceId  Int
+  targetId  Int
+  createdAt DateTime @default(now())
+  source    Task     @relation("LinkSource", fields: [sourceId], references: [id], onDelete: Cascade)
+  target    Task     @relation("LinkTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceId, targetId])
+}
