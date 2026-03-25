@@ -207,6 +207,23 @@ export default function DashboardPage() {
     ...(user?.role === "ADMIN" ? [{ key: "admin", label: "管理员任务管理" }] : [])
   ];
 
+  const isAdmin = user?.role === "ADMIN";
+  const myOwnedTaskIds = new Set(myTasks.map((t) => t.id));
+  const calendarTasks = isAdmin ? allTasks : myTasks;
+  const graphLinks = isAdmin
+    ? links
+    : links.filter((l) => myOwnedTaskIds.has(l.sourceId) || myOwnedTaskIds.has(l.targetId));
+  const graphVisibleTaskIds = new Set<number>(myTasks.map((t) => t.id));
+  if (!isAdmin) {
+    graphLinks.forEach((l) => {
+      graphVisibleTaskIds.add(l.sourceId);
+      graphVisibleTaskIds.add(l.targetId);
+    });
+  }
+  const graphTasks = isAdmin
+    ? allTasks
+    : allTasks.filter((t) => graphVisibleTaskIds.has(t.id));
+
   const commonTaskColumns = [
     { title: "任务名", dataIndex: "title" },
     { title: "简介", dataIndex: "summary" },
@@ -256,11 +273,12 @@ export default function DashboardPage() {
               dayGridWeek: { displayEventTime: false },
               dayGridDay: { displayEventTime: false }
             }}
-            events={allTasks.map((t) => ({
+            events={calendarTasks.map((t) => ({
               title: `${t.title} - ${t.ownerName}`,
               start: t.startAt,
               end: t.endAt,
               color: getOwnerColor(t.ownerId, t.ownerColor),
+              borderColor: getOwnerColor(t.ownerId, t.ownerColor),
               extendedProps: {
                 taskTitle: t.title,
                 taskSummary: t.summary,
@@ -285,23 +303,13 @@ export default function DashboardPage() {
                       padding: "2px 4px",
                       lineHeight: 1.25,
                       fontSize: 12,
-                      whiteSpace: "normal",
-                      wordBreak: "break-word"
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      fontWeight: 600
                     }}
                   >
-                    <div style={{ fontWeight: 600 }}>{taskTitle}</div>
-                    <div
-                      style={{
-                        fontSize: 11,
-                        opacity: 0.92,
-                        display: "-webkit-box",
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: "vertical",
-                        overflow: "hidden"
-                      }}
-                    >
-                      {taskSummary ? taskSummary : `${ownerName}（${ownerId ?? ""}）`}
-                    </div>
+                    {taskTitle}
                   </div>
                 );
               }
@@ -317,6 +325,11 @@ export default function DashboardPage() {
               }
               return null;
             }}
+            eventDidMount={(arg) => {
+              if (arg.view.type === "dayGridMonth") {
+                arg.el.style.borderWidth = "2px";
+              }
+            }}
             height={680}
           />
         </Card>
@@ -326,12 +339,12 @@ export default function DashboardPage() {
       return (
         <Card title="项目链接图（可拖动/可连线）">
           <ProjectTaskGraph
-            tasks={allTasks}
-            links={links}
-            isAdmin={user?.role === "ADMIN"}
+            tasks={graphTasks}
+            links={graphLinks}
+            isAdmin={isAdmin}
             getOwnerColor={getOwnerColor}
-            onConnectLink={user?.role === "ADMIN" ? handleGraphConnect : undefined}
-            onPersistGraphPosition={user?.role === "ADMIN" ? persistGraphPosition : undefined}
+            onConnectLink={isAdmin ? handleGraphConnect : undefined}
+            onPersistGraphPosition={isAdmin ? persistGraphPosition : undefined}
           />
           <div style={{ marginTop: 8, color: "#666" }}>
             {user?.role === "ADMIN"

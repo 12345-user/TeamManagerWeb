@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import dayjs from "dayjs";
 import { message } from "antd";
 import ReactFlow, {
   Background,
@@ -20,6 +21,13 @@ const statusBorderColor: Record<string, string> = {
   DONE: "#374151",
   NOT_STARTED: "#d1d5db",
   IN_PROGRESS: "#9ca3af"
+};
+
+const quadrantLabelMap: Record<string, string> = {
+  IMPORTANT_NOT_URGENT: "重要不紧急",
+  URGENT_NOT_IMPORTANT: "紧急不重要",
+  URGENT_IMPORTANT: "紧急且重要",
+  NOT_URGENT_NOT_IMPORTANT: "不重要不紧急"
 };
 
 function defaultPosition(index: number) {
@@ -158,6 +166,8 @@ function ProjectTaskGraphInner({
           data: {
             taskTitle: task.title,
             taskSummary: task.summary,
+            taskTimeRange: `${dayjs(task.startAt).format("YYYY-MM-DD HH:mm")} ~ ${dayjs(task.endAt).format("YYYY-MM-DD HH:mm")}`,
+            taskQuadrant: quadrantLabelMap[task.quadrant] || task.quadrant,
             isFollowing: active
           }
         };

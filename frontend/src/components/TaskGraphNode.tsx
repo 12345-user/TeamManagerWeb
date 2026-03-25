@@ -7,14 +7,25 @@ export const TaskGraphNode = memo(function TaskGraphNode({
 }: NodeProps<{
   taskTitle: string;
   taskSummary: string;
+  taskTimeRange?: string;
+  taskQuadrant?: string;
   isFollowing?: boolean;
 }>) {
   const summary = (data.taskSummary || "").trim() || "暂无简介";
+  const timeRange = (data.taskTimeRange || "").trim() || "未设置";
+  const quadrant = (data.taskQuadrant || "").trim() || "未设置";
+  const tooltipContent = (
+    <div style={{ maxWidth: 320, lineHeight: 1.45 }}>
+      <div><strong>简介：</strong>{summary}</div>
+      <div><strong>时间：</strong>{timeRange}</div>
+      <div><strong>紧急/重要：</strong>{quadrant}</div>
+    </div>
+  );
 
   return (
     <>
       <Handle type="target" position={Position.Top} />
-      <Tooltip title={summary} placement="top" mouseEnterDelay={0.2} overlayInnerStyle={{ maxWidth: 320 }}>
+      <Tooltip title={tooltipContent} placement="top" mouseEnterDelay={0.2}>
         <div
           style={{
             width: "100%",
