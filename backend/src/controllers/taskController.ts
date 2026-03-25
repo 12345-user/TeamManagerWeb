@@ -193,6 +193,17 @@ export async function createTaskLink(req: Request, res: Response) {
   return res.status(201).json(link);
 }
 
+export async function deleteTaskLink(req: Request, res: Response) {
+  const linkId = Number(req.params.linkId);
+  if (!linkId || linkId !== Math.floor(linkId)) {
+    return res.status(400).json({ message: "Invalid link id" });
+  }
+  const link = await prisma.taskLink.findUnique({ where: { id: linkId } });
+  if (!link) return res.status(404).json({ message: "Link not found" });
+  await prisma.taskLink.delete({ where: { id: linkId } });
+  return res.json({ message: "deleted" });
+}
+
 const TASK_STATUSES: TaskStatus[] = [TaskStatus.NOT_STARTED, TaskStatus.IN_PROGRESS, TaskStatus.DONE];
 
 /** 当前登录用户仅可更新「自己作为负责人」的任务状态（员工与管理员通用） */

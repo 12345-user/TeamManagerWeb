@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, DatePicker, Form, Input, Layout, Menu, Modal, Select, Space, Table, Tag, message } from "antd";
+import { Button, Card, DatePicker, Form, Input, Layout, Menu, Modal, Popconfirm, Select, Space, Table, Tag, message } from "antd";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
@@ -45,6 +45,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
   const [editVisible, setEditVisible] = useState(false);
+  const [deleteLinkModalOpen, setDeleteLinkModalOpen] = useState(false);
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
@@ -142,6 +143,16 @@ export default function DashboardPage() {
       message.error("删除失败");
     }
   };
+
+  const deleteTaskLinkById = useCallback(async (linkId: number) => {
+    try {
+      await api.delete(`/tasks/links/${linkId}`);
+      message.success("依赖边已删除");
+      await fetchData();
+    } catch (e: any) {
+      message.error(e?.response?.data?.message || "删除依赖边失败");
+    }
+  }, [fetchData]);
 
   const openEdit = (task: TaskItem) => {
     setEditingTask(task);
@@ -383,6 +394,11 @@ export default function DashboardPage() {
             <Tag color="processing" style={{ width: "100%", textAlign: "center" }}>当前账号: {user?.name} ({user?.id})</Tag>
             <Tag color={user?.role === "ADMIN" ? "gold" : "default"} style={{ width: "100%", textAlign: "center" }}>{user?.role}</Tag>
             <Button onClick={fetchData} loading={loading} block>刷新数据</Button>
+            {user?.role === "ADMIN" ? (
+              <Button block danger type="default" onClick={() => setDeleteLinkModalOpen(true)}>
+                删除依赖连线
+              </Button>
+            ) : null}
             <Button danger onClick={logout} block>退出登录</Button>
           </Space>
           <div style={{ marginTop: 16 }}>
@@ -419,6 +435,57 @@ export default function DashboardPage() {
             <Select options={Object.entries(statusStyleMap).map(([value, s]) => ({ value, label: s.label }))} />
           </Form.Item>
         </Form>
+      </Modal>
+      <Modal
+        title="删除任务依赖边"
+        open={deleteLinkModalOpen}
+        onCancel={() => setDeleteLinkModalOpen(false)}
+        footer={null}
+        width={700}
+        destroyOnHidden
+      >
+        <Table
+          rowKey="id"
+          size="small"
+          pagination={links.length > 10 ? { pageSize: 10 } : false}
+          dataSource={links}
+          locale={{ emptyText: "当前无依赖边" }}
+          columns={[
+            { title: "边ID", dataIndex: "id", width: 72 },
+            {
+              title: "源 → 目标（依赖方向）",
+              render: (_: unknown, l: TaskLink) => {
+                const s = allTasks.find((x) => x.id === l.sourceId);
+                const t = allTasks.find((x) => x.id === l.targetId);
+                const left = s ? `${s.title} (#${l.sourceId})` : `#${l.sourceId}`;
+                const right = t ? `${t.title} (#${l.targetId})` : `#${l.targetId}`;
+                return (
+                  <span>
+                    {left} <strong style={{ marginInline: 6 }}>→</strong> {right}
+                  </span>
+                );
+              }
+            },
+            {
+              title: "操作",
+              width: 100,
+              render: (_: unknown, l: TaskLink) => (
+                <Popconfirm
+                  title="确定删除该依赖边？"
+                  description="删除后链接图中将不再显示此连线。"
+                  onConfirm={() => void deleteTaskLinkById(l.id)}
+                  okText="删除"
+                  okButtonProps={{ danger: true }}
+                  cancelText="取消"
+                >
+                  <Button danger type="link" size="small">
+                    删除
+                  </Button>
+                </Popconfirm>
+              )
+            }
+          ]}
+        />
       </Modal>
     </div>
   );
