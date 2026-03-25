@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Card, Col, DatePicker, Form, Input, Modal, Row, Select, Space, Table, Tag, Tooltip, message } from "antd";
+import { Button, Card, DatePicker, Form, Input, Layout, Menu, Modal, Select, Space, Table, Tag, Tooltip, message } from "antd";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
@@ -11,23 +11,35 @@ import { api } from "../api/client";
 import { TaskItem, TaskLink, TeamUser } from "../types/models";
 import { useAuth } from "../store/auth";
 
-const statusColorMap: Record<string, string> = {
-  DONE: "#0f7f2e",
-  NOT_STARTED: "#7edc8a",
-  IN_PROGRESS: "#2ca24f"
+type ViewKey = "overview" | "calendar" | "graph" | "admin";
+const { Sider, Content } = Layout;
+
+const statusStyleMap: Record<string, { bg: string; text: string; label: string }> = {
+  DONE: { bg: "#0f7f2e", text: "#ffffff", label: "完成" },
+  NOT_STARTED: { bg: "#7edc8a", text: "#102010", label: "未开始" },
+  IN_PROGRESS: { bg: "#2ca24f", text: "#ffffff", label: "进行中" }
 };
 
-const quadrantColorMap: Record<string, string> = {
-  IMPORTANT_NOT_URGENT: "blue",
-  URGENT_NOT_IMPORTANT: "red",
-  URGENT_IMPORTANT: "black",
-  NOT_URGENT_NOT_IMPORTANT: "default"
+const quadrantStyleMap: Record<string, { bg: string; text: string; label: string }> = {
+  IMPORTANT_NOT_URGENT: { bg: "#1d4ed8", text: "#ffffff", label: "重要不紧急" },
+  URGENT_NOT_IMPORTANT: { bg: "#dc2626", text: "#ffffff", label: "紧急不重要" },
+  URGENT_IMPORTANT: { bg: "#111827", text: "#ffffff", label: "紧急且重要" },
+  NOT_URGENT_NOT_IMPORTANT: { bg: "#9ca3af", text: "#111827", label: "不重要不紧急" }
 };
+
+function ColorTag({ bg, text, label }: { bg: string; text: string; label: string }) {
+  return (
+    <Tag style={{ backgroundColor: bg, color: text, borderColor: bg, marginInlineEnd: 0 }}>
+      {label}
+    </Tag>
+  );
+}
 
 export default function DashboardPage() {
   const { user, logout } = useAuth();
   const [form] = Form.useForm();
   const [editForm] = Form.useForm();
+  const [activeView, setActiveView] = useState<ViewKey>("overview");
   const [allTasks, setAllTasks] = useState<TaskItem[]>([]);
   const [myTasks, setMyTasks] = useState<TaskItem[]>([]);
   const [links, setLinks] = useState<TaskLink[]>([]);
@@ -172,180 +184,141 @@ export default function DashboardPage() {
     }
   };
 
-  return (
-    <div style={{ padding: 20 }}>
-      <Space style={{ marginBottom: 16 }}>
-        <Tag color="processing">当前账号: {user?.name} ({user?.id})</Tag>
-        <Tag color={user?.role === "ADMIN" ? "gold" : "default"}>{user?.role}</Tag>
-        <Button onClick={fetchData} loading={loading}>刷新</Button>
-        <Button danger onClick={logout}>退出登录</Button>
-      </Space>
+  const menuItems = [
+    { key: "overview", label: "个人任务总览" },
+    { key: "calendar", label: "日历" },
+    { key: "graph", label: "项目链接图" },
+    ...(user?.role === "ADMIN" ? [{ key: "admin", label: "管理员任务管理" }] : [])
+  ];
 
-      <Row gutter={[16, 16]}>
-        <Col span={24}>
-          <Card title="1) 个人任务总览（按时间排序）">
-            <Table
-              rowKey="id"
-              dataSource={myTasks}
-              pagination={false}
-              columns={[
-                { title: "任务名", dataIndex: "title" },
-                { title: "简介", dataIndex: "summary" },
-                { title: "开始", render: (_, r) => dayjs(r.startAt).format("YYYY-MM-DD HH:mm") },
-                { title: "结束", render: (_, r) => dayjs(r.endAt).format("YYYY-MM-DD HH:mm") },
-                { title: "四象限", render: (_, r) => <Tag color={quadrantColorMap[r.quadrant]}>{r.quadrant}</Tag> },
-                {
-                  title: "状态",
-                  render: (_, r) => <Tag color={statusColorMap[r.status]}>{r.status}</Tag>
-                }
-              ]}
-            />
-          </Card>
-        </Col>
+  const commonTaskColumns = [
+    { title: "任务名", dataIndex: "title" },
+    { title: "简介", dataIndex: "summary" },
+    { title: "开始", render: (_: unknown, r: TaskItem) => dayjs(r.startAt).format("YYYY-MM-DD HH:mm") },
+    { title: "结束", render: (_: unknown, r: TaskItem) => dayjs(r.endAt).format("YYYY-MM-DD HH:mm") },
+    { title: "四象限", render: (_: unknown, r: TaskItem) => <ColorTag {...quadrantStyleMap[r.quadrant]} /> },
+    { title: "状态", render: (_: unknown, r: TaskItem) => <ColorTag {...statusStyleMap[r.status]} /> }
+  ];
 
-        <Col span={24}>
-          <Card title="2) 日历视图（月/周/日）">
-            <FullCalendar
-              plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-              initialView="dayGridMonth"
-              headerToolbar={{ left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek,timeGridDay" }}
-              events={allTasks.map((t) => ({
-                title: `${t.title} - ${t.ownerName}`,
-                start: t.startAt,
-                end: t.endAt,
-                color: t.ownerColor || "#888"
-              }))}
-              height={650}
-            />
-          </Card>
-        </Col>
-
-        <Col span={24}>
-          <Card title="3) 项目链接图（可拖动/可连线）">
-            <div style={{ width: "100%", height: 500 }}>
-              <ReactFlow
-                nodes={nodeMap.map((node) => {
-                  const task = allTasks.find((t) => String(t.id) === node.id);
-                  return {
-                    ...node,
-                    data: {
-                      label: (
-                        <Tooltip title={task?.summary || "暂无简介"}>
-                          <div style={{ textAlign: "center", whiteSpace: "pre-wrap", padding: 8 }}>{task?.title}</div>
-                        </Tooltip>
-                      )
-                    }
-                  };
-                })}
-                edges={edgeMap}
-                onConnect={handleConnect}
-                fitView
-              >
-                <Controls />
-                <Background />
-              </ReactFlow>
-            </div>
-            <div style={{ marginTop: 8, color: "#666" }}>
-              说明：拖动节点可调整布局；管理员可左键从一个节点拖到另一个节点创建有向依赖。系统会自动阻止形成环路（DAG）。
-            </div>
-          </Card>
-        </Col>
-
-        {user?.role === "ADMIN" && (
-          <Col span={24}>
-            <Card title="4) 管理员任务管理（新增/编辑/删除）">
-              <Form form={form} layout="vertical" onFinish={createTask}>
-                <Row gutter={12}>
-                  <Col span={6}><Form.Item name="title" label="任务名称" rules={[{ required: true }]}><Input /></Form.Item></Col>
-                  <Col span={6}><Form.Item name="summary" label="任务简介" rules={[{ required: true }]}><Input /></Form.Item></Col>
-                  <Col span={8}>
-                    <Form.Item name="ownerId" label="负责人" rules={[{ required: true }]}>
-                      <Select
-                        showSearch
-                        optionFilterProp="label"
-                        options={users.map((u) => ({
-                          value: u.id,
-                          label: `${u.name} (${u.id})`,
-                          title: u.color
-                        }))}
-                      />
-                    </Form.Item>
-                  </Col>
-                  <Col span={4}>
-                    <Form.Item name="range" label="时间段" rules={[{ required: true }]}>
-                      <DatePicker.RangePicker showTime style={{ width: "100%" }} />
-                    </Form.Item>
-                  </Col>
-                </Row>
-                <Row gutter={12}>
-                  <Col span={8}>
-                    <Form.Item name="quadrant" label="重要紧急度" rules={[{ required: true }]}>
-                      <Select
-                        options={[
-                          { value: "IMPORTANT_NOT_URGENT", label: "重要不紧急（蓝）" },
-                          { value: "URGENT_NOT_IMPORTANT", label: "紧急不重要（红）" },
-                          { value: "URGENT_IMPORTANT", label: "紧急且重要（黑）" },
-                          { value: "NOT_URGENT_NOT_IMPORTANT", label: "不重要不紧急（灰）" }
-                        ]}
-                      />
-                    </Form.Item>
-                  </Col>
-                  <Col span={8}>
-                    <Form.Item name="status" label="完成状态" rules={[{ required: true }]}>
-                      <Select
-                        options={[
-                          { value: "DONE", label: "完成（深绿）" },
-                          { value: "NOT_STARTED", label: "未开始（浅绿）" },
-                          { value: "IN_PROGRESS", label: "进行中（普通绿）" }
-                        ]}
-                      />
-                    </Form.Item>
-                  </Col>
-                  <Col span={8}>
-                    <Form.Item name="assistantIds" label="协助人（可多选）">
-                      <Select
-                        mode="multiple"
-                        showSearch
-                        optionFilterProp="label"
-                        options={users.map((u) => ({
-                          value: u.id,
-                          label: `${u.name} (${u.id})`
-                        }))}
-                      />
-                    </Form.Item>
-                  </Col>
-                </Row>
-                <Button type="primary" htmlType="submit">添加任务</Button>
-              </Form>
-
-              <Table
-                rowKey="id"
-                dataSource={allTasks}
-                style={{ marginTop: 16 }}
-                columns={[
-                  { title: "ID", dataIndex: "id" },
-                  { title: "任务名", dataIndex: "title" },
-                  { title: "负责人", dataIndex: "ownerName" },
-                  {
-                    title: "操作",
-                    render: (_, r) => (
-                      <Space>
-                        <Button size="small" onClick={() => openEdit(r)}>
-                          编辑
-                        </Button>
-                        <Button danger size="small" onClick={() => deleteTask(r.id)}>
-                          删除
-                        </Button>
-                      </Space>
+  const renderCurrentView = () => {
+    if (activeView === "overview") {
+      return <Card title="个人任务总览（按时间排序）"><Table rowKey="id" dataSource={myTasks} pagination={false} columns={commonTaskColumns} /></Card>;
+    }
+    if (activeView === "calendar") {
+      return (
+        <Card title="日历视图（月/周/日）">
+          <FullCalendar
+            plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+            initialView="dayGridMonth"
+            headerToolbar={{ left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek,timeGridDay" }}
+            events={allTasks.map((t) => ({
+              title: `${t.title} - ${t.ownerName}`,
+              start: t.startAt,
+              end: t.endAt,
+              color: t.ownerColor || "#888"
+            }))}
+            height={680}
+          />
+        </Card>
+      );
+    }
+    if (activeView === "graph") {
+      return (
+        <Card title="项目链接图（可拖动/可连线）">
+          <div style={{ width: "100%", height: 600 }}>
+            <ReactFlow
+              nodes={nodeMap.map((node) => {
+                const task = allTasks.find((t) => String(t.id) === node.id);
+                return {
+                  ...node,
+                  data: {
+                    label: (
+                      <Tooltip title={task?.summary || "暂无简介"}>
+                        <div style={{ textAlign: "center", whiteSpace: "pre-wrap", padding: 8 }}>{task?.title}</div>
+                      </Tooltip>
                     )
                   }
-                ]}
-              />
-            </Card>
-          </Col>
-        )}
-      </Row>
+                };
+              })}
+              edges={edgeMap}
+              onConnect={user?.role === "ADMIN" ? handleConnect : undefined}
+              nodesConnectable={user?.role === "ADMIN"}
+              nodesDraggable={user?.role === "ADMIN"}
+              fitView
+            >
+              <Controls />
+              <Background />
+            </ReactFlow>
+          </div>
+          <div style={{ marginTop: 8, color: "#666" }}>
+            {user?.role === "ADMIN" ? "管理员可拖动节点并创建有向依赖，系统会自动阻止环路（DAG）。" : "员工账号仅可查看链接图，不可创建依赖或修改布局。"}
+          </div>
+        </Card>
+      );
+    }
+    return (
+      <Card title="管理员任务管理（新增/编辑/删除）">
+        <Form form={form} layout="vertical" onFinish={createTask}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(200px, 1fr))", gap: 12 }}>
+            <Form.Item name="title" label="任务名称" rules={[{ required: true }]}><Input /></Form.Item>
+            <Form.Item name="summary" label="任务简介" rules={[{ required: true }]}><Input /></Form.Item>
+            <Form.Item name="ownerId" label="负责人" rules={[{ required: true }]}>
+              <Select showSearch optionFilterProp="label" options={users.map((u) => ({ value: u.id, label: `${u.name} (${u.id})` }))} />
+            </Form.Item>
+            <Form.Item name="range" label="时间段" rules={[{ required: true }]}><DatePicker.RangePicker showTime style={{ width: "100%" }} /></Form.Item>
+            <Form.Item name="quadrant" label="重要紧急度" rules={[{ required: true }]}>
+              <Select options={Object.entries(quadrantStyleMap).map(([value, s]) => ({ value, label: s.label }))} />
+            </Form.Item>
+            <Form.Item name="status" label="完成状态" rules={[{ required: true }]}>
+              <Select options={Object.entries(statusStyleMap).map(([value, s]) => ({ value, label: s.label }))} />
+            </Form.Item>
+            <Form.Item name="assistantIds" label="协助人（可多选）">
+              <Select mode="multiple" showSearch optionFilterProp="label" options={users.map((u) => ({ value: u.id, label: `${u.name} (${u.id})` }))} />
+            </Form.Item>
+          </div>
+          <Button type="primary" htmlType="submit">添加任务</Button>
+        </Form>
+        <Table
+          rowKey="id"
+          dataSource={allTasks}
+          style={{ marginTop: 16 }}
+          columns={[
+            { title: "ID", dataIndex: "id" },
+            { title: "任务名", dataIndex: "title" },
+            { title: "负责人", dataIndex: "ownerName" },
+            { title: "四象限", render: (_: unknown, r: TaskItem) => <ColorTag {...quadrantStyleMap[r.quadrant]} /> },
+            { title: "状态", render: (_: unknown, r: TaskItem) => <ColorTag {...statusStyleMap[r.status]} /> },
+            {
+              title: "操作",
+              render: (_: unknown, r: TaskItem) => (
+                <Space>
+                  <Button size="small" onClick={() => openEdit(r)}>编辑</Button>
+                  <Button danger size="small" onClick={() => deleteTask(r.id)}>删除</Button>
+                </Space>
+              )
+            }
+          ]}
+        />
+      </Card>
+    );
+  };
 
+  return (
+    <div style={{ padding: 20, minHeight: "calc(100vh - 40px)" }}>
+      <Layout style={{ background: "#fff", border: "1px solid #f0f0f0", borderRadius: 10, minHeight: "calc(100vh - 40px)" }}>
+        <Sider width={260} style={{ background: "#fafafa", borderRight: "1px solid #f0f0f0", padding: 14 }}>
+          <Space direction="vertical" style={{ width: "100%" }} size={10}>
+            <Tag color="processing" style={{ width: "100%", textAlign: "center" }}>当前账号: {user?.name} ({user?.id})</Tag>
+            <Tag color={user?.role === "ADMIN" ? "gold" : "default"} style={{ width: "100%", textAlign: "center" }}>{user?.role}</Tag>
+            <Button onClick={fetchData} loading={loading} block>刷新数据</Button>
+            <Button danger onClick={logout} block>退出登录</Button>
+          </Space>
+          <div style={{ marginTop: 16 }}>
+            <Menu mode="inline" selectedKeys={[activeView]} items={menuItems} onClick={(e) => setActiveView(e.key as ViewKey)} />
+          </div>
+        </Sider>
+        <Content style={{ padding: 16 }}>{renderCurrentView()}</Content>
+      </Layout>
       <Modal
         title={editingTask ? `编辑任务 #${editingTask.id}` : "编辑任务"}
         open={editVisible}
@@ -358,48 +331,20 @@ export default function DashboardPage() {
         cancelText="取消"
       >
         <Form form={editForm} layout="vertical">
-          <Form.Item name="title" label="任务名称" rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="summary" label="任务简介" rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
+          <Form.Item name="title" label="任务名称" rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item name="summary" label="任务简介" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="ownerId" label="负责人" rules={[{ required: true }]}>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              options={users.map((u) => ({ value: u.id, label: `${u.name} (${u.id})` }))}
-            />
+            <Select showSearch optionFilterProp="label" options={users.map((u) => ({ value: u.id, label: `${u.name} (${u.id})` }))} />
           </Form.Item>
           <Form.Item name="assistantIds" label="协助人（可多选）">
-            <Select
-              mode="multiple"
-              showSearch
-              optionFilterProp="label"
-              options={users.map((u) => ({ value: u.id, label: `${u.name} (${u.id})` }))}
-            />
+            <Select mode="multiple" showSearch optionFilterProp="label" options={users.map((u) => ({ value: u.id, label: `${u.name} (${u.id})` }))} />
           </Form.Item>
-          <Form.Item name="range" label="时间段" rules={[{ required: true }]}>
-            <DatePicker.RangePicker showTime style={{ width: "100%" }} />
-          </Form.Item>
+          <Form.Item name="range" label="时间段" rules={[{ required: true }]}><DatePicker.RangePicker showTime style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="quadrant" label="重要紧急度" rules={[{ required: true }]}>
-            <Select
-              options={[
-                { value: "IMPORTANT_NOT_URGENT", label: "重要不紧急（蓝）" },
-                { value: "URGENT_NOT_IMPORTANT", label: "紧急不重要（红）" },
-                { value: "URGENT_IMPORTANT", label: "紧急且重要（黑）" },
-                { value: "NOT_URGENT_NOT_IMPORTANT", label: "不重要不紧急（灰）" }
-              ]}
-            />
+            <Select options={Object.entries(quadrantStyleMap).map(([value, s]) => ({ value, label: s.label }))} />
           </Form.Item>
           <Form.Item name="status" label="完成状态" rules={[{ required: true }]}>
-            <Select
-              options={[
-                { value: "DONE", label: "完成（深绿）" },
-                { value: "NOT_STARTED", label: "未开始（浅绿）" },
-                { value: "IN_PROGRESS", label: "进行中（普通绿）" }
-              ]}
-            />
+            <Select options={Object.entries(statusStyleMap).map(([value, s]) => ({ value, label: s.label }))} />
           </Form.Item>
         </Form>
       </Modal>

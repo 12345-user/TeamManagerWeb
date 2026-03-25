@@ -1,0 +1,16 @@
+---
+description: Keep project design doc in sync with code changes
+alwaysApply: true
+---
+
+# Project Doc Sync Rule
+
+- For any code/database/API/UI change, update `docs/项目设计文档.md` in the same task.
+- Keep these sections aligned with implementation:
+  - roles and permissions
+  - data model and constraints
+  - API endpoints
+  - page structure and interaction
+  - run/deploy instructions (if changed)
+- Append an entry to the "变更记录" section for each meaningful update.
+- If the change is tiny and does not alter behavior, still add a short record line.
