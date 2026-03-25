@@ -13,6 +13,7 @@ export const TaskGraphNode = memo(function TaskGraphNode({
   taskTimeRange?: string;
   taskQuadrant?: string;
   isFollowing?: boolean;
+  handleColor?: string;
   onCenterClick?: (nodeId: string) => void | Promise<void>;
 }>) {
   const summary = (data.taskSummary || "").trim() || "暂无简介";
@@ -28,7 +29,18 @@ export const TaskGraphNode = memo(function TaskGraphNode({
 
   return (
     <>
-      <Handle type="target" position={Position.Top} onPointerDown={(e) => e.stopPropagation()} />
+      <Handle
+        type="target"
+        position={Position.Top}
+        onPointerDown={(e) => e.stopPropagation()}
+        style={{
+          width: 20,
+          height: 20,
+          borderRadius: "50%",
+          background: "#ffffff",
+          border: `3px solid ${data.handleColor || "#9ca3af"}`
+        }}
+      />
       <div style={{ width: "100%", height: "100%", position: "relative" }}>
         <Tooltip title={tooltipContent} placement="top" mouseEnterDelay={0.2}>
           <div
@@ -61,7 +73,18 @@ export const TaskGraphNode = memo(function TaskGraphNode({
           </div>
         </Tooltip>
       </div>
-      <Handle type="source" position={Position.Bottom} onPointerDown={(e) => e.stopPropagation()} />
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        onPointerDown={(e) => e.stopPropagation()}
+        style={{
+          width: 20,
+          height: 20,
+          borderRadius: "50%",
+          background: "#ffffff",
+          border: `3px solid ${data.handleColor || "#9ca3af"}`
+        }}
+      />
     </>
   );
 });

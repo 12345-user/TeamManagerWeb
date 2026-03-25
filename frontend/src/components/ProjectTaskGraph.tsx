@@ -170,6 +170,7 @@ function ProjectTaskGraphInner({
             taskTimeRange: `${dayjs(task.startAt).format("YYYY-MM-DD HH:mm")} ~ ${dayjs(task.endAt).format("YYYY-MM-DD HH:mm")}`,
             taskQuadrant: quadrantLabelMap[task.quadrant] || task.quadrant,
             isFollowing: active,
+            handleColor: statusColor,
             onCenterClick: handleCenterClick
           }
         };
