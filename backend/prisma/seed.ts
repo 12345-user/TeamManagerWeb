@@ -5,8 +5,11 @@ const prisma = new PrismaClient();
 
 async function main() {
   const adminUsers = [
-    { id: 10001, name: "admin-1", password: "Admin@10001", color: "#DC2626" },
-    { id: 10002, name: "admin-2", password: "Admin@10002", color: "#F97316" }
+    { id: 10001, name: "RovinLin1314", password: "13985182818", color: "#991B1B" },
+    { id: 10002, name: "Huli1314", password: "18585868389", color: "#EF4444" },
+    { id: 10003, name: "Sivvan", password: "18984370512", color: "#FCA5A5" },
+    { id: 10004, name: "LYH520103", password: "13017472284", color: "#1E3A8A" },
+    { id: 10005, name: "备用管理员", password: "18302508831", color: "#111827" }
   ];
 
   for (const user of adminUsers) {
@@ -30,9 +33,11 @@ async function main() {
   }
 
   const employeeUsers = [
-    { id: 20001, name: "alice", password: "Emp@20001", color: "#2563EB" },
-    { id: 20002, name: "bob", password: "Emp@20002", color: "#16A34A" },
-    { id: 20003, name: "carol", password: "Emp@20003", color: "#9333EA" }
+    { id: 10006, name: "章鱼", password: "12345", color: "#93C5FD" },
+    { id: 10007, name: "管家", password: "12345", color: "#FACC15" },
+    { id: 10008, name: "员工1", password: "12345", color: "#FDE68A" },
+    { id: 10009, name: "员工2", password: "12345", color: "#22C55E" },
+    { id: 10010, name: "员工3", password: "12345", color: "#86EFAC" }
   ];
 
   for (const user of employeeUsers) {
