@@ -192,3 +192,23 @@ export async function createTaskLink(req: Request, res: Response) {
 
   return res.status(201).json(link);
 }
+
+export async function updateTaskGraphPosition(req: Request, res: Response) {
+  const id = Number(req.params.id);
+  const { graphPosX, graphPosY } = req.body as { graphPosX?: unknown; graphPosY?: unknown };
+  if (!id || id !== Math.floor(id)) {
+    return res.status(400).json({ message: "Invalid task id" });
+  }
+  if (typeof graphPosX !== "number" || typeof graphPosY !== "number" || !Number.isFinite(graphPosX) || !Number.isFinite(graphPosY)) {
+    return res.status(400).json({ message: "graphPosX and graphPosY must be finite numbers" });
+  }
+
+  const exists = await prisma.task.findUnique({ where: { id }, select: { id: true } });
+  if (!exists) return res.status(404).json({ message: "Task not found" });
+
+  const task = await prisma.task.update({
+    where: { id },
+    data: { graphPosX, graphPosY }
+  });
+  return res.json(task);
+}

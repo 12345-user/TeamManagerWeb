@@ -43,6 +43,10 @@ model Task {
   ownerId     Int
   ownerName   String
   ownerColor  String
+  /** 项目链接图节点 X 坐标（与 graphPosY 同时有值时生效，否则前端用默认网格） */
+  graphPosX   Float?
+  /** 项目链接图节点 Y 坐标 */
+  graphPosY   Float?
   assistants  Json
   startAt     DateTime
   endAt       DateTime

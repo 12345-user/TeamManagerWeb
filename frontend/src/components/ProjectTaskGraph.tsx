@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { message } from "antd";
 import ReactFlow, {
   Background,
   Controls,
@@ -17,6 +18,13 @@ const NODE_H = 120;
 
 function defaultPosition(index: number) {
   return { x: 150 + (index % 4) * 220, y: 80 + Math.floor(index / 4) * 140 };
+}
+
+function taskLayoutPosition(task: TaskItem, index: number) {
+  if (task.graphPosX != null && task.graphPosY != null) {
+    return { x: task.graphPosX, y: task.graphPosY };
+  }
+  return defaultPosition(index);
 }
 
 /** 在 ReactFlow 子树内使用 screenToFlowPosition，使节点中心跟随指针 */
@@ -46,6 +54,8 @@ export type ProjectTaskGraphProps = {
   isAdmin: boolean;
   getOwnerColor: (ownerId: number, fallback?: string) => string;
   onConnectLink?: (sourceId: number, targetId: number) => Promise<void>;
+  /** 管理员确认跟随时写入 `graphPosX` / `graphPosY` 并刷新任务列表（由父级 `fetchData`） */
+  onPersistGraphPosition?: (taskId: number, pos: { x: number; y: number }) => Promise<void>;
 };
 
 function ProjectTaskGraphInner({
@@ -53,25 +63,73 @@ function ProjectTaskGraphInner({
   links,
   isAdmin,
   getOwnerColor,
-  onConnectLink
+  onConnectLink,
+  onPersistGraphPosition
 }: ProjectTaskGraphProps) {
-  const [positions, setPositions] = useState<Record<string, { x: number; y: number }>>({});
   const [followingId, setFollowingId] = useState<string | null>(null);
+  const [livePos, setLivePos] = useState<{ x: number; y: number } | null>(null);
 
   const onPosition = useCallback((id: string, flowPos: { x: number; y: number }) => {
-    setPositions((prev) => {
-      const cur = prev[id];
-      if (cur && cur.x === flowPos.x && cur.y === flowPos.y) return prev;
-      return { ...prev, [id]: flowPos };
+    setLivePos((cur) => {
+      if (cur && cur.x === flowPos.x && cur.y === flowPos.y) return cur;
+      return flowPos;
     });
   }, []);
+
+  const persistCurrentFollow = useCallback(async (): Promise<boolean> => {
+    if (!followingId || livePos == null || !onPersistGraphPosition) return true;
+    try {
+      await onPersistGraphPosition(Number(followingId), livePos);
+      return true;
+    } catch {
+      message.error("保存节点位置失败，请重试");
+      return false;
+    }
+  }, [followingId, livePos, onPersistGraphPosition]);
+
+  const handleNodeClick = useCallback(
+    async (_evt: React.MouseEvent, node: Node) => {
+      if (!isAdmin || !onPersistGraphPosition) return;
+
+      const idx = tasks.findIndex((t) => String(t.id) === node.id);
+      if (idx < 0) return;
+      const enterFollow = () => {
+        setFollowingId(node.id);
+        setLivePos(taskLayoutPosition(tasks[idx], idx));
+      };
+
+      if (followingId === null) {
+        enterFollow();
+        return;
+      }
+
+      if (followingId === node.id) {
+        if (!(await persistCurrentFollow())) return;
+        setFollowingId(null);
+        setLivePos(null);
+        return;
+      }
+
+      if (!(await persistCurrentFollow())) return;
+      enterFollow();
+    },
+    [isAdmin, onPersistGraphPosition, followingId, tasks, persistCurrentFollow]
+  );
+
+  const handlePaneClick = useCallback(async () => {
+    if (followingId === null || !onPersistGraphPosition) return;
+    if (!(await persistCurrentFollow())) return;
+    setFollowingId(null);
+    setLivePos(null);
+  }, [followingId, onPersistGraphPosition, persistCurrentFollow]);
 
   const nodes: Node[] = useMemo(
     () =>
       tasks.map((task, index) => {
         const id = String(task.id);
         const fill = getOwnerColor(task.ownerId, task.ownerColor);
-        const pos = positions[id] ?? defaultPosition(index);
+        const pos =
+          followingId === id && livePos != null ? livePos : taskLayoutPosition(task, index);
         const active = followingId === id;
         return {
           id,
@@ -96,7 +154,7 @@ function ProjectTaskGraphInner({
           }
         };
       }),
-    [tasks, getOwnerColor, positions, followingId]
+    [tasks, getOwnerColor, followingId, livePos]
   );
 
   const edges: Edge[] = useMemo(
@@ -109,26 +167,6 @@ function ProjectTaskGraphInner({
       })),
     [links]
   );
-
-  const onNodeClick = useCallback(
-    (_evt: React.MouseEvent, node: Node) => {
-      if (!isAdmin) return;
-      if (followingId === null) {
-        setFollowingId(node.id);
-        return;
-      }
-      if (followingId === node.id) {
-        setFollowingId(null);
-        return;
-      }
-      setFollowingId(node.id);
-    },
-    [isAdmin, followingId]
-  );
-
-  const onPaneClick = useCallback(() => {
-    if (followingId !== null) setFollowingId(null);
-  }, [followingId]);
 
   const handleConnect = useCallback(
     async (params: Connection) => {
@@ -148,8 +186,12 @@ function ProjectTaskGraphInner({
       onConnect={isAdmin ? handleConnect : undefined}
       nodesConnectable={isAdmin}
       nodesDraggable={false}
-      onNodeClick={onNodeClick}
-      onPaneClick={onPaneClick}
+      onNodeClick={(e, n) => {
+        void handleNodeClick(e, n);
+      }}
+      onPaneClick={() => {
+        void handlePaneClick();
+      }}
       panOnDrag={!followingActive}
       onInit={(inst) => {
         void inst.fitView({ padding: 0.2 });

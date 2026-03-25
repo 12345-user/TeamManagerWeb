@@ -33,6 +33,9 @@ export interface TaskItem {
   ownerId: number;
   ownerName: string;
   ownerColor: string;
+  /** 链接图持久化坐标；缺省或均为空时用前端默认网格 */
+  graphPosX?: number | null;
+  graphPosY?: number | null;
   assistants: Assistant[];
   startAt: string;
   endAt: string;

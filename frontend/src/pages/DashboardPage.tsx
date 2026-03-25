@@ -89,6 +89,14 @@ export default function DashboardPage() {
     [fetchData]
   );
 
+  const persistGraphPosition = useCallback(
+    async (taskId: number, pos: { x: number; y: number }) => {
+      await api.patch(`/tasks/${taskId}/graph-position`, { graphPosX: pos.x, graphPosY: pos.y });
+      await fetchData();
+    },
+    [fetchData]
+  );
+
   const createTask = async (values: any) => {
     try {
       const assistants =
@@ -235,10 +243,11 @@ export default function DashboardPage() {
             isAdmin={user?.role === "ADMIN"}
             getOwnerColor={getOwnerColor}
             onConnectLink={user?.role === "ADMIN" ? handleGraphConnect : undefined}
+            onPersistGraphPosition={user?.role === "ADMIN" ? persistGraphPosition : undefined}
           />
           <div style={{ marginTop: 8, color: "#666" }}>
             {user?.role === "ADMIN"
-              ? "管理员：左键单击节点进入跟随模式，节点随鼠标移动，出入边会实时贴合；再次单击同一节点或单击空白处确认位置。从节点上下圆点拖线可建依赖（防环）。跟随模式下左键拖动画布平移已关闭，可用控制条或滚轮缩放视图。"
+              ? "管理员：左键单击节点进入跟随模式，节点随鼠标移动，出入边实时贴合；再次单击同一节点或单击空白处将位置写入数据库并退出。单击另一节点会先保存上一节点再跟随新节点。从圆点拖线可建依赖（防环）。跟随模式下左键拖画布平移关闭，可用控制条或滚轮缩放。"
               : "员工账号仅可查看链接图，不可创建依赖或修改布局。"}
           </div>
         </Card>
