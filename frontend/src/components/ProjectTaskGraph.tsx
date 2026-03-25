@@ -17,9 +17,9 @@ const NODE_W = 120;
 const NODE_H = 120;
 
 const statusBorderColor: Record<string, string> = {
-  DONE: "#0f7f2e",
-  NOT_STARTED: "#7edc8a",
-  IN_PROGRESS: "#2ca24f"
+  DONE: "#374151",
+  NOT_STARTED: "#d1d5db",
+  IN_PROGRESS: "#9ca3af"
 };
 
 function defaultPosition(index: number) {
@@ -138,7 +138,7 @@ function ProjectTaskGraphInner({
           followingId === id && livePos != null ? livePos : taskLayoutPosition(task, index);
         const active = followingId === id;
         const borderRadius = task.taskType === "PROJECT" ? 0 : "50%";
-        const statusColor = statusBorderColor[task.status] || "#2ca24f";
+        const statusColor = statusBorderColor[task.status] || "#9ca3af";
         return {
           id,
           type: "task" as const,

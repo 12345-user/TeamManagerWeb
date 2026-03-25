@@ -13,9 +13,9 @@ type ViewKey = "overview" | "calendar" | "graph" | "admin";
 const { Sider, Content } = Layout;
 
 const statusStyleMap: Record<string, { bg: string; text: string; label: string }> = {
-  DONE: { bg: "#0f7f2e", text: "#ffffff", label: "完成" },
-  NOT_STARTED: { bg: "#7edc8a", text: "#102010", label: "未开始" },
-  IN_PROGRESS: { bg: "#2ca24f", text: "#ffffff", label: "进行中" }
+  DONE: { bg: "#374151", text: "#ffffff", label: "完成" },
+  NOT_STARTED: { bg: "#d1d5db", text: "#111827", label: "未开始" },
+  IN_PROGRESS: { bg: "#9ca3af", text: "#111827", label: "进行中" }
 };
 
 const quadrantStyleMap: Record<string, { bg: string; text: string; label: string }> = {
