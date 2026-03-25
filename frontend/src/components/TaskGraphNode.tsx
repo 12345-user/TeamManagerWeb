@@ -9,35 +9,37 @@ export const TaskGraphNode = memo(function TaskGraphNode({
   taskSummary: string;
   isFollowing?: boolean;
 }>) {
+  const summary = (data.taskSummary || "").trim() || "暂无简介";
+
   return (
     <>
       <Handle type="target" position={Position.Top} />
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          cursor: data.isFollowing ? "move" : "pointer",
-          touchAction: "none"
-        }}
-      >
-        <Tooltip title={data.taskSummary || "暂无简介"}>
+      <Tooltip title={summary} placement="top" mouseEnterDelay={0.2} overlayInnerStyle={{ maxWidth: 320 }}>
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: data.isFollowing ? "move" : "pointer",
+            touchAction: "none"
+          }}
+        >
           <div
             style={{
               textAlign: "center",
               whiteSpace: "pre-wrap",
               padding: 8,
               fontWeight: 600,
-              pointerEvents: "none",
-              userSelect: "none"
+              userSelect: "none",
+              pointerEvents: "none"
             }}
           >
             {data.taskTitle}
           </div>
-        </Tooltip>
-      </div>
+        </div>
+      </Tooltip>
       <Handle type="source" position={Position.Bottom} />
     </>
   );
