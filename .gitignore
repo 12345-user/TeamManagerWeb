@@ -3,5 +3,6 @@ dist/
 .env
 .DS_Store
 *.log
-backend/dev.db
-backend/dev.db-journal
+backend/prisma/dev.db
+backend/prisma/dev.db-journal
+frontend/tsconfig.tsbuildinfo
