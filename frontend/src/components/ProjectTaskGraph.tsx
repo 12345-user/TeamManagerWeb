@@ -171,6 +171,7 @@ function ProjectTaskGraphInner({
             taskQuadrant: quadrantLabelMap[task.quadrant] || task.quadrant,
             isFollowing: active,
             handleColor: statusColor,
+            taskType: task.taskType,
             onCenterClick: handleCenterClick
           }
         };

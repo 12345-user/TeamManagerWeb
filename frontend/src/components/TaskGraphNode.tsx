@@ -12,6 +12,7 @@ export const TaskGraphNode = memo(function TaskGraphNode({
   taskSummary: string;
   taskTimeRange?: string;
   taskQuadrant?: string;
+  taskType?: "PROJECT" | "MILESTONE";
   isFollowing?: boolean;
   handleColor?: string;
   onCenterClick?: (nodeId: string) => void | Promise<void>;
@@ -63,11 +64,19 @@ export const TaskGraphNode = memo(function TaskGraphNode({
             <div
               style={{
                 textAlign: "center",
-                whiteSpace: "pre-wrap",
-                padding: 8,
+                // 方形节点文字可换行并限制行数，避免溢出截断
+                whiteSpace: data.taskType === "PROJECT" ? "normal" : "pre-wrap",
+                wordBreak: data.taskType === "PROJECT" ? "break-word" : "normal",
+                padding: data.taskType === "PROJECT" ? 6 : 8,
                 fontWeight: 600,
                 userSelect: "none",
-                pointerEvents: "none"
+                pointerEvents: "none",
+                lineHeight: data.taskType === "PROJECT" ? 1.15 : undefined,
+                fontSize: data.taskType === "PROJECT" ? 13 : undefined,
+                display: data.taskType === "PROJECT" ? "-webkit-box" : undefined,
+                WebkitLineClamp: data.taskType === "PROJECT" ? 3 : undefined,
+                WebkitBoxOrient: data.taskType === "PROJECT" ? "vertical" : undefined,
+                overflow: data.taskType === "PROJECT" ? "hidden" : undefined
               }}
             >
               {data.taskTitle}
