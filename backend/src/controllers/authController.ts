@@ -14,7 +14,7 @@ export async function login(req: Request, res: Response) {
   const ok = await bcrypt.compare(password, user.password);
   if (!ok) return res.status(401).json({ message: "Wrong password" });
 
-  const token = jwt.sign({ userId: user.id, role: user.role }, env.JWT_SECRET, {
+  const token = jwt.sign({ userId: String(user.id), role: user.role }, env.JWT_SECRET, {
     expiresIn: "7d"
   });
 

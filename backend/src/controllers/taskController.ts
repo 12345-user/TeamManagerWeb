@@ -39,7 +39,9 @@ export async function getAllTasks(_req: Request, res: Response) {
 }
 
 export async function getMyTasks(req: Request, res: Response) {
-  const userId = (req as Request & { user: { userId: number } }).user.userId;
+  const userIdStr = (req as Request & { user: { userId: string } }).user.userId;
+  const userId = Number(userIdStr);
+  if (!Number.isFinite(userId)) return res.status(403).json({ message: "Invalid user id" });
   const tasks = await prisma.task.findMany({
     where: { ownerId: userId },
     orderBy: { startAt: "asc" }
@@ -216,7 +218,9 @@ const TASK_STATUSES: TaskStatus[] = [TaskStatus.NOT_STARTED, TaskStatus.IN_PROGR
 export async function updateMyTaskStatus(req: Request, res: Response) {
   const id = Number(req.params.id);
   const { status } = req.body as { status?: unknown };
-  const userId = (req as Request & { user: { userId: number } }).user.userId;
+  const userIdStr = (req as Request & { user: { userId: string } }).user.userId;
+  const userId = Number(userIdStr);
+  if (!Number.isFinite(userId)) return res.status(403).json({ message: "Invalid user id" });
 
   if (!id || id !== Math.floor(id)) {
     return res.status(400).json({ message: "Invalid task id" });

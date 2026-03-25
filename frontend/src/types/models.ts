@@ -10,7 +10,8 @@ export type TaskQuadrant =
 export type TaskType = "PROJECT" | "MILESTONE";
 
 export interface UserInfo {
-  id: number;
+  /** 当前登录用户 id：按你的要求前端统一用 string，避免 int/string 混用导致类型/运行时不一致 */
+  id: string;
   name: string;
   role: UserRole;
   color: string;

@@ -14,7 +14,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState(localStorage.getItem("token") || "");
   const [user, setUser] = useState<UserInfo | null>(() => {
     const raw = localStorage.getItem("user");
-    return raw ? (JSON.parse(raw) as UserInfo) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as UserInfo & { id?: unknown };
+    // 兼容旧缓存：之前可能把 id 当成 number 存了
+    return parsed && typeof parsed.id !== "undefined" ? { ...parsed, id: String(parsed.id) } : null;
   });
 
   const value = useMemo<AuthValue>(

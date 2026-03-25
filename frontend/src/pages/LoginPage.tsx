@@ -8,7 +8,8 @@ export default function LoginPage() {
   const onFinish = async (values: { id: number; password: string }) => {
     try {
       const { data } = await api.post("/auth/login", values);
-      login(data.token, data.user);
+      // 后端返回的 user.id 在 DB 中是 int，这里统一转换成字符串，避免前端 int/string 混用
+      login(data.token, { ...data.user, id: String(data.user.id) });
       message.success("登录成功");
     } catch {
       message.error("登录失败，请检查账号和密码");
