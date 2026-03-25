@@ -33,8 +33,6 @@ export interface TaskItem {
   ownerId: number;
   ownerName: string;
   ownerColor: string;
-  /** 负责人在其个人任务中的序号，从 1 递增且不回收 */
-  ownerTaskIndex: number | null;
   assistants: Assistant[];
   startAt: string;
   endAt: string;

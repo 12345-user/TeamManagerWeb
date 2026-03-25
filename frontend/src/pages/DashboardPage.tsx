@@ -108,7 +108,7 @@ export default function DashboardPage() {
           userSelect: "none" as const
         },
         data: {
-          taskTitle: `#${task.ownerTaskIndex ?? "?"} ${task.title}`,
+          taskTitle: task.title,
           taskSummary: task.summary,
           onLongPressReady: handleLongPressReady
         }
@@ -220,7 +220,6 @@ export default function DashboardPage() {
   ];
 
   const commonTaskColumns = [
-    { title: "序号", width: 72, render: (_: unknown, r: TaskItem) => r.ownerTaskIndex ?? "—" },
     { title: "任务名", dataIndex: "title" },
     { title: "简介", dataIndex: "summary" },
     { title: "开始", render: (_: unknown, r: TaskItem) => dayjs(r.startAt).format("YYYY-MM-DD HH:mm") },
@@ -250,18 +249,18 @@ export default function DashboardPage() {
               end: t.endAt,
               color: getOwnerColor(t.ownerId, t.ownerColor),
               extendedProps: {
-                ownerTaskIndex: t.ownerTaskIndex,
                 taskTitle: t.title,
-                ownerName: t.ownerName
+                ownerName: t.ownerName,
+                ownerId: t.ownerId
               }
             }))}
             eventContent={(arg) => {
               if (arg.view.type === "dayGridWeek" || arg.view.type === "dayGridDay") {
-                const idx = arg.event.extendedProps.ownerTaskIndex as number | null | undefined;
                 const taskTitle = (arg.event.extendedProps.taskTitle as string) || arg.event.title;
+                const ownerId = arg.event.extendedProps.ownerId as number;
                 return (
                   <div style={{ padding: "2px 4px", lineHeight: 1.25, overflow: "hidden" }}>
-                    <strong>#{idx ?? "?"}</strong> {taskTitle}
+                    <strong>负责人 {ownerId}</strong> {taskTitle}
                   </div>
                 );
               }
@@ -276,13 +275,14 @@ export default function DashboardPage() {
       return (
         <Card title="项目链接图（可拖动/可连线）">
           <div style={{ width: "100%", height: 600 }}>
-            <ReactFlow
+            <            ReactFlow
               nodes={graphNodes}
               nodeTypes={taskGraphNodeTypes}
               edges={edgeMap}
               onConnect={user?.role === "ADMIN" ? handleConnect : undefined}
               nodesConnectable={user?.role === "ADMIN"}
-              nodesDraggable={user?.role === "ADMIN"}
+              // 仅节点自身 `draggable === true` 时可拖，避免未长按即可拖动
+              nodesDraggable={false}
               onNodeDragStop={handleNodeDragStop}
               onPaneClick={() => setDragEnabledNodeId(null)}
               fitView
@@ -326,9 +326,9 @@ export default function DashboardPage() {
           dataSource={allTasks}
           style={{ marginTop: 16 }}
           columns={[
-            { title: "ID", dataIndex: "id" },
-            { title: "负责人序号", width: 100, render: (_: unknown, r: TaskItem) => r.ownerTaskIndex ?? "—" },
+            { title: "ID", dataIndex: "id", width: 72 },
             { title: "任务名", dataIndex: "title" },
+            { title: "负责人ID", dataIndex: "ownerId", width: 96 },
             { title: "负责人", dataIndex: "ownerName" },
             { title: "四象限", render: (_: unknown, r: TaskItem) => <ColorTag {...quadrantStyleMap[r.quadrant]} /> },
             { title: "状态", render: (_: unknown, r: TaskItem) => <ColorTag {...statusStyleMap[r.status]} /> },

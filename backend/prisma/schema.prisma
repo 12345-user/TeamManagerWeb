@@ -26,39 +26,33 @@ enum TaskQuadrant {
 }
 
 model User {
-  id                  Int      @id
-  name                String
-  password            String
-  role                Role     @default(EMPLOYEE)
-  color               String   @default("#4C8BF5")
-  /** 该负责人下一条个人任务将分配的序号（只增不减，删除任务亦不回收已用序号） */
-  nextOwnerTaskIndex  Int      @default(1)
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-  ownTasks            Task[]   @relation("OwnerTasks")
+  id        Int      @id
+  name      String
+  password  String
+  role      Role     @default(EMPLOYEE)
+  color     String   @default("#4C8BF5")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ownTasks  Task[]   @relation("OwnerTasks")
 }
 
 model Task {
-  id               Int          @id @default(autoincrement())
-  title            String
-  summary          String
-  ownerId          Int
-  ownerName        String
-  ownerColor       String
-  /** 负责人在其个人任务序列中的序号：从 1 起递增分配，删除后序号不回收 */
-  ownerTaskIndex   Int?
-  assistants       Json
-  startAt          DateTime
-  endAt            DateTime
-  status           TaskStatus   @default(NOT_STARTED)
-  quadrant         TaskQuadrant
-  createdAt        DateTime     @default(now())
-  updatedAt        DateTime     @updatedAt
-  owner            User         @relation("OwnerTasks", fields: [ownerId], references: [id])
-  sourceLinks      TaskLink[]   @relation("LinkSource")
-  targetLinks      TaskLink[]   @relation("LinkTarget")
-
-  @@unique([ownerId, ownerTaskIndex])
+  id          Int          @id @default(autoincrement())
+  title       String
+  summary     String
+  ownerId     Int
+  ownerName   String
+  ownerColor  String
+  assistants  Json
+  startAt     DateTime
+  endAt       DateTime
+  status      TaskStatus   @default(NOT_STARTED)
+  quadrant    TaskQuadrant
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  owner       User         @relation("OwnerTasks", fields: [ownerId], references: [id])
+  sourceLinks TaskLink[]   @relation("LinkSource")
+  targetLinks TaskLink[]   @relation("LinkTarget")
 }
 
 model TaskLink {

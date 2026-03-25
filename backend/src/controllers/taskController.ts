@@ -78,34 +78,24 @@ export async function createTask(req: Request, res: Response) {
     return res.status(400).json({ message: "assistants must be an array of {id, name}" });
   }
 
-  const ownerExists = await prisma.user.findUnique({ where: { id: ownerId }, select: { id: true } });
-  if (!ownerExists) {
+  const owner = await prisma.user.findUnique({ where: { id: ownerId } });
+  if (!owner) {
     return res.status(400).json({ message: "Owner does not exist" });
   }
 
-  const taskRow = await prisma.$transaction(async (tx) => {
-    const u = await tx.user.findUniqueOrThrow({ where: { id: ownerId } });
-    const idx = u.nextOwnerTaskIndex;
-    const row = await tx.task.create({
-      data: {
-        title,
-        summary,
-        ownerId,
-        ownerName: u.name,
-        ownerColor: u.color,
-        ownerTaskIndex: idx,
-        assistants: assistants || [],
-        startAt: new Date(startAt),
-        endAt: new Date(endAt),
-        status: status || TaskStatus.NOT_STARTED,
-        quadrant
-      }
-    });
-    await tx.user.update({
-      where: { id: ownerId },
-      data: { nextOwnerTaskIndex: { increment: 1 } }
-    });
-    return row;
+  const taskRow = await prisma.task.create({
+    data: {
+      title,
+      summary,
+      ownerId,
+      ownerName: owner.name,
+      ownerColor: owner.color,
+      assistants: assistants || [],
+      startAt: new Date(startAt),
+      endAt: new Date(endAt),
+      status: status || TaskStatus.NOT_STARTED,
+      quadrant
+    }
   });
 
   return res.status(201).json(taskRow);
@@ -150,49 +140,20 @@ export async function updateTask(req: Request, res: Response) {
   if (!taskExists) return res.status(404).json({ message: "Task not found" });
   if (!owner) return res.status(400).json({ message: "Owner does not exist" });
 
-  if (taskExists.ownerId === ownerId) {
-    const task = await prisma.task.update({
-      where: { id },
-      data: {
-        title,
-        summary,
-        ownerId,
-        ownerName: owner.name,
-        ownerColor: owner.color,
-        assistants: assistants || [],
-        startAt: new Date(startAt),
-        endAt: new Date(endAt),
-        status: status || TaskStatus.NOT_STARTED,
-        quadrant
-      }
-    });
-    return res.json(task);
-  }
-
-  const task = await prisma.$transaction(async (tx) => {
-    const newOwner = await tx.user.findUniqueOrThrow({ where: { id: ownerId } });
-    const idx = newOwner.nextOwnerTaskIndex;
-    const row = await tx.task.update({
-      where: { id },
-      data: {
-        title,
-        summary,
-        ownerId,
-        ownerName: newOwner.name,
-        ownerColor: newOwner.color,
-        ownerTaskIndex: idx,
-        assistants: assistants || [],
-        startAt: new Date(startAt),
-        endAt: new Date(endAt),
-        status: status || TaskStatus.NOT_STARTED,
-        quadrant
-      }
-    });
-    await tx.user.update({
-      where: { id: ownerId },
-      data: { nextOwnerTaskIndex: { increment: 1 } }
-    });
-    return row;
+  const task = await prisma.task.update({
+    where: { id },
+    data: {
+      title,
+      summary,
+      ownerId,
+      ownerName: owner.name,
+      ownerColor: owner.color,
+      assistants: assistants || [],
+      startAt: new Date(startAt),
+      endAt: new Date(endAt),
+      status: status || TaskStatus.NOT_STARTED,
+      quadrant
+    }
   });
 
   return res.json(task);
