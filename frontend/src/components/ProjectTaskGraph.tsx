@@ -101,14 +101,15 @@ function ProjectTaskGraphInner({
     }
   }, [followingId, livePos, onPersistGraphPosition]);
 
-  const handleNodeClick = useCallback(
-    async (_evt: React.MouseEvent, node: Node) => {
+  const handleCenterClick = useCallback(
+    async (nodeId: string) => {
       if (!isAdmin || !onPersistGraphPosition) return;
 
-      const idx = tasks.findIndex((t) => String(t.id) === node.id);
+      const idx = tasks.findIndex((t) => String(t.id) === nodeId);
       if (idx < 0) return;
+
       const enterFollow = () => {
-        setFollowingId(node.id);
+        setFollowingId(nodeId);
         setLivePos(taskLayoutPosition(tasks[idx], idx));
       };
 
@@ -117,7 +118,7 @@ function ProjectTaskGraphInner({
         return;
       }
 
-      if (followingId === node.id) {
+      if (followingId === nodeId) {
         if (!(await persistCurrentFollow())) return;
         setFollowingId(null);
         setLivePos(null);
@@ -158,7 +159,7 @@ function ProjectTaskGraphInner({
             height: NODE_H,
             background: fill,
             color: "#ffffff",
-            border: `4px solid ${statusColor}`,
+            border: `8px solid ${statusColor}`,
             outline: active ? "3px solid #1677ff" : undefined,
             userSelect: "none" as const,
             boxShadow: active ? "0 0 12px rgba(22, 119, 255, 0.45)" : undefined
@@ -168,11 +169,15 @@ function ProjectTaskGraphInner({
             taskSummary: task.summary,
             taskTimeRange: `${dayjs(task.startAt).format("YYYY-MM-DD HH:mm")} ~ ${dayjs(task.endAt).format("YYYY-MM-DD HH:mm")}`,
             taskQuadrant: quadrantLabelMap[task.quadrant] || task.quadrant,
-            isFollowing: active
+            isFollowing: active,
+            handleColor: statusColor,
+            onCenterClick: () => {
+              void handleCenterClick(id);
+            }
           }
         };
       }),
-    [tasks, getOwnerColor, followingId, livePos]
+    [tasks, getOwnerColor, followingId, livePos, handleCenterClick]
   );
 
   const edges: Edge[] = useMemo(
@@ -204,9 +209,7 @@ function ProjectTaskGraphInner({
       onConnect={isAdmin ? handleConnect : undefined}
       nodesConnectable={isAdmin}
       nodesDraggable={false}
-      onNodeClick={(e, n) => {
-        void handleNodeClick(e, n);
-      }}
+      // 节点“移动跟随”只允许由节点中心点击区触发，边框与 Handle 不触发
       onPaneClick={() => {
         void handlePaneClick();
       }}
