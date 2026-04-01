@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import dayjs from "dayjs";
 import { message } from "antd";
 import ReactFlow, {
@@ -68,6 +68,9 @@ export type ProjectTaskGraphProps = {
   isAdmin: boolean;
   getOwnerColor: (ownerId: number, fallback?: string) => string;
   onConnectLink?: (sourceId: number, targetId: number) => Promise<void>;
+  onSelectTask?: (taskId: number) => void;
+  onPaneAddParent?: (pos: { x: number; y: number }) => void;
+  onNodeAddChild?: (nodeId: number, pos: { x: number; y: number }) => void;
   /** 管理员确认跟随时写入 `graphPosX` / `graphPosY` 并刷新任务列表（由父级 `fetchData`） */
   onPersistGraphPosition?: (taskId: number, pos: { x: number; y: number }) => Promise<void>;
 };
@@ -78,10 +81,14 @@ function ProjectTaskGraphInner({
   isAdmin,
   getOwnerColor,
   onConnectLink,
+  onSelectTask,
+  onPaneAddParent,
+  onNodeAddChild,
   onPersistGraphPosition
 }: ProjectTaskGraphProps) {
   const [followingId, setFollowingId] = useState<string | null>(null);
   const [livePos, setLivePos] = useState<{ x: number; y: number } | null>(null);
+  const { screenToFlowPosition } = useReactFlow();
 
   const onPosition = useCallback((id: string, flowPos: { x: number; y: number }) => {
     setLivePos((cur) => {
@@ -138,6 +145,16 @@ function ProjectTaskGraphInner({
     setLivePos(null);
   }, [followingId, onPersistGraphPosition, persistCurrentFollow]);
 
+  const handlePaneContextMenu = useCallback(
+    (event: MouseEvent) => {
+      if (!isAdmin || !onPaneAddParent) return;
+      event.preventDefault();
+      const p = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+      onPaneAddParent({ x: p.x - NODE_W / 2, y: p.y - NODE_H / 2 });
+    },
+    [isAdmin, onPaneAddParent, screenToFlowPosition]
+  );
+
   const nodes: Node[] = useMemo(
     () =>
       tasks.map((task, index) => {
@@ -172,12 +189,14 @@ function ProjectTaskGraphInner({
             isFollowing: active,
             handleColor: statusColor,
             onCenterClick: () => {
+              onSelectTask?.(Number(id));
               void handleCenterClick(id);
-            }
+            },
+            onSelectNode: () => onSelectTask?.(Number(id))
           }
         };
       }),
-    [tasks, getOwnerColor, followingId, livePos, handleCenterClick]
+    [tasks, getOwnerColor, followingId, livePos, handleCenterClick, onSelectTask]
   );
 
   const edges: Edge[] = useMemo(
@@ -212,6 +231,14 @@ function ProjectTaskGraphInner({
       // 节点“移动跟随”只允许由节点中心点击区触发，边框与 Handle 不触发
       onPaneClick={() => {
         void handlePaneClick();
+      }}
+      onPaneContextMenu={handlePaneContextMenu}
+      onNodeContextMenu={(event, node) => {
+        if (!isAdmin || !onNodeAddChild) return;
+        event.preventDefault();
+        onSelectTask?.(Number(node.id));
+        const p = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+        onNodeAddChild(Number(node.id), { x: p.x - NODE_W / 2, y: p.y - NODE_H / 2 });
       }}
       panOnDrag={!followingActive}
       onInit={(inst) => {

@@ -12,12 +12,14 @@ export const TaskGraphNode = memo(function TaskGraphNode({
   isFollowing?: boolean;
   handleColor?: string;
   onCenterClick?: () => void;
+  onSelectNode?: () => void;
 }>) {
   const summary = (data.taskSummary || "").trim() || "暂无简介";
   const timeRange = (data.taskTimeRange || "").trim() || "未设置";
   const quadrant = (data.taskQuadrant || "").trim() || "未设置";
   const handleColor = data.handleColor || "#9ca3af";
   const onCenterClick = data.onCenterClick;
+  const onSelectNode = data.onSelectNode;
 
   // 节点交互需求：
   // 1) 边框/连接点不触发“跟随移动”
@@ -54,6 +56,7 @@ export const TaskGraphNode = memo(function TaskGraphNode({
           <div
             onClick={(e) => {
               e.stopPropagation();
+              onSelectNode?.();
               onCenterClick?.();
             }}
             style={{

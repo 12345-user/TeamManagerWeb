@@ -11,6 +11,7 @@ import { ProjectTaskGraph } from "../components/ProjectTaskGraph";
 
 type ViewKey = "overview" | "calendar" | "graph" | "admin";
 const { Sider, Content } = Layout;
+const GRAPH_SIDE_PANEL_WIDTH = 252;
 
 const statusStyleMap: Record<string, { bg: string; text: string; label: string }> = {
   DONE: { bg: "#374151", text: "#ffffff", label: "完成" },
@@ -37,6 +38,7 @@ export default function DashboardPage() {
   const { user, logout } = useAuth();
   const [form] = Form.useForm();
   const [editForm] = Form.useForm();
+  const [graphNodeForm] = Form.useForm();
   const [activeView, setActiveView] = useState<ViewKey>("overview");
   const [allTasks, setAllTasks] = useState<TaskItem[]>([]);
   const [myTasks, setMyTasks] = useState<TaskItem[]>([]);
@@ -46,6 +48,9 @@ export default function DashboardPage() {
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
   const [editVisible, setEditVisible] = useState(false);
   const [deleteLinkModalOpen, setDeleteLinkModalOpen] = useState(false);
+  const [graphEditingTaskId, setGraphEditingTaskId] = useState<number | null>(null);
+  const [graphCreateParentId, setGraphCreateParentId] = useState<number | null>(null);
+  const [graphPendingPos, setGraphPendingPos] = useState<{ x: number; y: number } | null>(null);
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
@@ -97,6 +102,96 @@ export default function DashboardPage() {
     },
     [fetchData]
   );
+
+  const openGraphCreateForm = useCallback((parentId: number | null, pos: { x: number; y: number }) => {
+    setGraphEditingTaskId(null);
+    setGraphCreateParentId(parentId);
+    setGraphPendingPos(pos);
+    graphNodeForm.setFieldsValue({
+      title: "",
+      summary: "",
+      ownerId: user?.id,
+      assistantIds: [],
+      range: [dayjs(), dayjs().add(1, "day")],
+      quadrant: "IMPORTANT_NOT_URGENT",
+      status: "NOT_STARTED",
+      taskType: "PROJECT"
+    });
+  }, [graphNodeForm, user?.id]);
+
+  const openGraphEditForm = useCallback((taskId: number) => {
+    const task = allTasks.find((t) => t.id === taskId);
+    if (!task) return;
+    setGraphEditingTaskId(task.id);
+    setGraphCreateParentId(null);
+    setGraphPendingPos(null);
+    graphNodeForm.setFieldsValue({
+      title: task.title,
+      summary: task.summary,
+      ownerId: task.ownerId,
+      assistantIds: (task.assistants || []).map((a) => a.id),
+      range: [dayjs(task.startAt), dayjs(task.endAt)],
+      quadrant: task.quadrant,
+      status: task.status,
+      taskType: task.taskType
+    });
+  }, [allTasks, graphNodeForm]);
+
+  const submitGraphNodeForm = useCallback(async () => {
+    try {
+      const values = await graphNodeForm.validateFields();
+      const assistants =
+        (values.assistantIds || []).map((id: number) => {
+          const selected = users.find((u) => u.id === id);
+          return { id, name: selected?.name || String(id) };
+        }) || [];
+
+      if (graphEditingTaskId != null) {
+        await api.put(`/tasks/${graphEditingTaskId}`, {
+          title: values.title,
+          summary: values.summary,
+          ownerId: values.ownerId,
+          assistants,
+          startAt: values.range[0].toISOString(),
+          endAt: values.range[1].toISOString(),
+          quadrant: values.quadrant,
+          status: values.status,
+          taskType: values.taskType
+        });
+        message.success("节点属性已更新");
+        await fetchData();
+        return;
+      }
+
+      const createRes = await api.post<TaskItem>("/tasks", {
+        title: values.title,
+        summary: values.summary,
+        ownerId: values.ownerId,
+        assistants,
+        startAt: values.range[0].toISOString(),
+        endAt: values.range[1].toISOString(),
+        quadrant: values.quadrant,
+        status: values.status,
+        taskType: values.taskType
+      });
+      const created = createRes.data;
+
+      if (graphPendingPos) {
+        await api.patch(`/tasks/${created.id}/graph-position`, {
+          graphPosX: graphPendingPos.x,
+          graphPosY: graphPendingPos.y
+        });
+      }
+      if (graphCreateParentId != null) {
+        await api.post("/tasks/links", { sourceId: graphCreateParentId, targetId: created.id });
+      }
+      message.success(graphCreateParentId != null ? "子节点已添加" : "父节点已添加");
+      await fetchData();
+      openGraphEditForm(created.id);
+    } catch (e: any) {
+      message.error(e?.response?.data?.message || "保存节点失败");
+    }
+  }, [fetchData, graphCreateParentId, graphEditingTaskId, graphNodeForm, graphPendingPos, openGraphEditForm, users]);
 
   /** 个人任务总览：仅更新本人负责的任务状态（员工与管理员均可） */
   const updateMyTaskStatus = useCallback(async (taskId: number, status: TaskItem["status"]) => {
@@ -336,22 +431,111 @@ export default function DashboardPage() {
       );
     }
     if (activeView === "graph") {
+      const selectedGraphTask = graphEditingTaskId != null
+        ? allTasks.find((t) => t.id === graphEditingTaskId) || null
+        : null;
       return (
-        <Card title="项目链接图（可拖动/可连线）">
-          <ProjectTaskGraph
-            tasks={graphTasks}
-            links={graphLinks}
-            isAdmin={isAdmin}
-            getOwnerColor={getOwnerColor}
-            onConnectLink={isAdmin ? handleGraphConnect : undefined}
-            onPersistGraphPosition={isAdmin ? persistGraphPosition : undefined}
-          />
-          <div style={{ marginTop: 8, color: "#666" }}>
-            {user?.role === "ADMIN"
-              ? "管理员：左键单击节点进入跟随模式，节点随鼠标移动，出入边实时贴合；再次单击同一节点或单击空白处将位置写入数据库并退出。单击另一节点会先保存上一节点再跟随新节点。从圆点拖线可建依赖（防环）。跟随模式下左键拖画布平移关闭，可用控制条或滚轮缩放。"
-              : "员工账号仅可查看链接图，不可创建依赖或修改布局。"}
-          </div>
-        </Card>
+        <div style={{ display: "grid", gridTemplateColumns: `minmax(0, 1fr) ${GRAPH_SIDE_PANEL_WIDTH}px`, gap: 10 }}>
+          <Card title="项目链接图（右键添加父/子节点）">
+            <ProjectTaskGraph
+              tasks={graphTasks}
+              links={graphLinks}
+              isAdmin={isAdmin}
+              getOwnerColor={getOwnerColor}
+              onConnectLink={isAdmin ? handleGraphConnect : undefined}
+              onPersistGraphPosition={isAdmin ? persistGraphPosition : undefined}
+              onSelectTask={isAdmin ? openGraphEditForm : undefined}
+              onPaneAddParent={
+                isAdmin
+                  ? (pos) => {
+                      openGraphCreateForm(null, pos);
+                    }
+                  : undefined
+              }
+              onNodeAddChild={
+                isAdmin
+                  ? (nodeId, pos) => {
+                      openGraphCreateForm(nodeId, pos);
+                    }
+                  : undefined
+              }
+            />
+            <div style={{ marginTop: 8, color: "#666" }}>
+              {user?.role === "ADMIN"
+                ? "管理员：空白处右键添加父节点；在节点上右键添加子节点并自动连线。新增和修改节点属性统一在右侧。左键单击节点中心仍可进入跟随定位模式并保存位置。"
+                : "员工账号仅可查看链接图，不可创建依赖或修改布局。"}
+            </div>
+          </Card>
+          <Card
+            size="small"
+            styles={{ header: { paddingBlock: 8, fontSize: 14 }, body: { padding: 10 } }}
+            title={
+              graphEditingTaskId != null
+                ? `编辑节点属性 #${graphEditingTaskId}`
+                : graphCreateParentId != null
+                  ? `添加子节点（父节点 #${graphCreateParentId}）`
+                  : "添加父节点"
+            }
+          >
+            {isAdmin ? (
+              <Form
+                form={graphNodeForm}
+                layout="vertical"
+                size="small"
+                style={{ fontSize: 12 }}
+                onFinish={() => void submitGraphNodeForm()}
+              >
+                <Form.Item name="title" label="任务名称" rules={[{ required: true }]} style={{ marginBottom: 10 }}><Input size="small" /></Form.Item>
+                <Form.Item name="summary" label="任务简介" rules={[{ required: true }]} style={{ marginBottom: 10 }}><Input size="small" /></Form.Item>
+                <Form.Item name="ownerId" label="负责人" rules={[{ required: true }]}>
+                  <Select size="small" showSearch optionFilterProp="label" options={users.map((u) => ({ value: u.id, label: `${u.name} (${u.id})` }))} />
+                </Form.Item>
+                <Form.Item name="assistantIds" label="协助人（可多选）" style={{ marginBottom: 10 }}>
+                  <Select size="small" mode="multiple" showSearch optionFilterProp="label" options={users.map((u) => ({ value: u.id, label: `${u.name} (${u.id})` }))} />
+                </Form.Item>
+                <Form.Item name="range" label="时间段" rules={[{ required: true }]} style={{ marginBottom: 10 }}><DatePicker.RangePicker size="small" showTime style={{ width: "100%" }} /></Form.Item>
+                <Form.Item name="quadrant" label="重要紧急度" rules={[{ required: true }]} style={{ marginBottom: 10 }}>
+                  <Select size="small" options={Object.entries(quadrantStyleMap).map(([value, s]) => ({ value, label: s.label }))} />
+                </Form.Item>
+                <Form.Item name="taskType" label="类型" rules={[{ required: true }]} style={{ marginBottom: 10 }}>
+                  <Select
+                    size="small"
+                    options={[
+                      { value: "PROJECT", label: "项目" },
+                      { value: "MILESTONE", label: "阶段性成果" }
+                    ]}
+                  />
+                </Form.Item>
+                <Form.Item name="status" label="完成状态" rules={[{ required: true }]} style={{ marginBottom: 10 }}>
+                  <Select size="small" options={Object.entries(statusStyleMap).map(([value, s]) => ({ value, label: s.label }))} />
+                </Form.Item>
+                <Space size={8}>
+                  <Button size="small" type="primary" htmlType="submit">
+                    {graphEditingTaskId != null ? "保存修改" : "添加节点"}
+                  </Button>
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      setGraphEditingTaskId(null);
+                      setGraphCreateParentId(null);
+                      setGraphPendingPos(null);
+                      graphNodeForm.resetFields();
+                    }}
+                  >
+                    清空
+                  </Button>
+                </Space>
+                {selectedGraphTask ? (
+                  <div style={{ marginTop: 8, color: "#666", fontSize: 12, lineHeight: 1.4 }}>
+                    当前节点：{selectedGraphTask.title}（#{selectedGraphTask.id}）
+                  </div>
+                ) : null}
+              </Form>
+            ) : (
+              <div style={{ color: "#666" }}>仅管理员可新增或编辑节点属性。</div>
+            )}
+          </Card>
+        </div>
       );
     }
     return (
@@ -414,7 +598,7 @@ export default function DashboardPage() {
     <div style={{ padding: 20, minHeight: "calc(100vh - 40px)" }}>
       <Layout style={{ background: "#fff", border: "1px solid #f0f0f0", borderRadius: 10, minHeight: "calc(100vh - 40px)" }}>
         <Sider width={260} style={{ background: "#fafafa", borderRight: "1px solid #f0f0f0", padding: 14 }}>
-          <Space direction="vertical" style={{ width: "100%" }} size={10}>
+          <Space orientation="vertical" style={{ width: "100%" }} size={10}>
             <Tag color="processing" style={{ width: "100%", textAlign: "center" }}>当前账号: {user?.name} ({user?.id})</Tag>
             <Tag color={user?.role === "ADMIN" ? "gold" : "default"} style={{ width: "100%", textAlign: "center" }}>{user?.role}</Tag>
             <Button onClick={fetchData} loading={loading} block>刷新数据</Button>
