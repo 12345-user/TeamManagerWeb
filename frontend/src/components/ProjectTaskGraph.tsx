@@ -52,12 +52,24 @@ function FollowPointerBridge({
   const { screenToFlowPosition } = useReactFlow();
   useEffect(() => {
     if (!followingId) return;
-    const onMove = (e: PointerEvent) => {
-      const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+    let rafId = 0;
+    let latestEvent: PointerEvent | null = null;
+    const flush = () => {
+      rafId = 0;
+      if (!latestEvent) return;
+      const p = screenToFlowPosition({ x: latestEvent.clientX, y: latestEvent.clientY });
       onPosition(followingId, { x: p.x - NODE_W / 2, y: p.y - NODE_H / 2 });
     };
+    const onMove = (e: PointerEvent) => {
+      latestEvent = e;
+      if (rafId !== 0) return;
+      rafId = window.requestAnimationFrame(flush);
+    };
     window.addEventListener("pointermove", onMove);
-    return () => window.removeEventListener("pointermove", onMove);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+    };
   }, [followingId, screenToFlowPosition, onPosition]);
   return null;
 }
@@ -92,7 +104,8 @@ function ProjectTaskGraphInner({
 
   const onPosition = useCallback((id: string, flowPos: { x: number; y: number }) => {
     setLivePos((cur) => {
-      if (cur && cur.x === flowPos.x && cur.y === flowPos.y) return cur;
+      // Ignore sub-pixel jitter from pointer/viewport conversion to avoid visible flicker.
+      if (cur && Math.abs(cur.x - flowPos.x) < 0.5 && Math.abs(cur.y - flowPos.y) < 0.5) return cur;
       return flowPos;
     });
   }, []);
